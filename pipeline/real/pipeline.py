@@ -16,9 +16,9 @@ from pipeline.common.cli import setup_logging
 from pipeline.common.report import StageError, StageReport
 from pipeline.common.vision import REAL_MIN_CONFIDENCE, SAM3_MODEL_ID, Sam3Segmenter
 from pipeline.orchestrate import Step, execute
-from pipeline.real import capture, deproject, segment
+from pipeline.real import capture, deproject, refine, segment
 
-STAGES = ["plan", "capture", "segment", "deproject", "grasp", "simulate"]
+STAGES = ["plan", "capture", "segment", "refine", "deproject", "grasp", "simulate"]
 log = logging.getLogger("pipeline.real")
 
 
@@ -35,6 +35,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--instruction", default=plan.DEFAULT_INSTRUCTION, help="Clinical command for the LLM planner")
     parser.add_argument("--require-llm", action="store_true", help="Fail if Ollama is unavailable; do not use fallback")
+    parser.add_argument("--llm-model", default=None,
+                        help=f"Ollama model for the plan and, unless --refine-model is given, the segmentation review "
+                             f"(plan default {plan.DEFAULT_MODEL}; review default {refine.DEFAULT_MODEL})")
+    parser.add_argument("--ollama-url", default=None, help="Chat Completions URL of Ollama (default: auto-detect)")
+    parser.add_argument("--llm-timeout", type=float, default=plan.REQUEST_TIMEOUT_S,
+                        help="seconds the plan waits for the LLM (a cold 9B model needs ~15-60 s; default %(default)s)")
     parser.add_argument("--expected-keyword", default=None, help="Reject a plan whose target keyword differs")
     parser.add_argument("--image", default=None, help="Real photo of the tray with all instruments (--source file)")
     parser.add_argument("--depth", default=None, help="Metric depth aligned with --image: .npy (m) or 16-bit PNG (mm). "
@@ -44,6 +50,16 @@ def build_parser() -> argparse.ArgumentParser:
     capture.add_source_arguments(parser)
     parser.add_argument("--min-confidence", type=float, default=REAL_MIN_CONFIDENCE,
                         help="SAM 3 acceptance threshold (default %(default)s)")
+    review = parser.add_argument_group("LLM review of the SAM 3 mask (stage refine)")
+    review.add_argument("--no-refine", action="store_true",
+                        help="skip the LLM review: GraspGen then gets the WHOLE mask (blade and handle included)")
+    review.add_argument("--refine-model", default=None, help="Ollama model for the review (default: --llm-model)")
+    review.add_argument("--refine-rules", default=None, help=f"Markdown rules for the model (default {refine.DEFAULT_RULES.name})")
+    review.add_argument("--refine-no-image", action="store_true", help="send only the numeric profile, no image (text-only models)")
+    review.add_argument("--refine-votes", type=int, choices=(1, 2), default=refine.VOTES,
+                        help="2 (default): also ask with the axis flipped and sum the slice votes; 1: ask once (faster)")
+    review.add_argument("--refine-thinking", action="store_true", help="let a thinking model reason before answering")
+    review.add_argument("--refine-timeout", type=float, default=refine.DEFAULT_TIMEOUT_S, help="seconds per LLM answer")
     parser.add_argument("--sam3-model", default=SAM3_MODEL_ID, help="Hugging Face model ID or local checkpoint directory")
     parser.add_argument("--sam3-device", choices=("cpu", "cuda"), default="cpu", help="SAM 3 inference device")
     parser.add_argument("--config", default=None)
@@ -69,7 +85,8 @@ def build_steps(args: argparse.Namespace) -> List[Step]:
     out = paths.output_dir(args.out_dir)
 
     def run_plan():
-        return check_plan(plan.run(args.instruction, require_llm=args.require_llm, **cfg),
+        extra = {"model": args.llm_model} if args.llm_model else {}
+        return check_plan(plan.run(args.instruction, require_llm=args.require_llm, ollama_url=args.ollama_url, timeout_s=args.llm_timeout, **extra, **cfg),
                           require_llm=args.require_llm, expected_keyword=args.expected_keyword)
 
     def run_capture():
@@ -93,9 +110,15 @@ def build_steps(args: argparse.Namespace) -> List[Step]:
         Step("capture", run_capture),
         Step("segment", lambda: segment.run(min_confidence=args.min_confidence,
                                             segmenter=Sam3Segmenter(args.sam3_model, args.sam3_device), **common)),
-        Step("deproject", lambda: deproject.run(**cfg)),
+        Step("deproject", lambda: deproject.run(
+            refinement_path=None if args.no_refine else str(out / refine.REAL_REFINEMENT), **cfg)),
         Step("grasp", run_grasp),
     ]
+    if not args.no_refine:
+        steps.insert(3, Step("refine", lambda: refine.run(
+            rules_path=args.refine_rules, model=args.refine_model or args.llm_model or refine.DEFAULT_MODEL,
+            ollama_url=args.ollama_url, timeout_s=args.refine_timeout, use_image=not args.refine_no_image,
+            thinking=args.refine_thinking, votes_n=args.refine_votes, **common)))
     if args.simulate_deposit:
         from pipeline.real import simulation_preview
         steps.append(Step("simulate", lambda: simulation_preview.run(
@@ -109,6 +132,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     setup_logging(args.verbose)
     try:
+        if args.no_refine and "refine" in (args.from_stage, args.stop_after):
+            raise StageError("pipeline", "--no-refine contradicts --from-stage/--stop-after refine")
         if (args.from_stage == "simulate" or args.stop_after == "simulate") and not args.simulate_deposit:
             raise StageError("pipeline", "simulation stage requires --simulate-deposit")
         if args.simulate_deposit:

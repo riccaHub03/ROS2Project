@@ -121,7 +121,8 @@ def parse_llm_json(raw: str) -> Dict[str, Any]:
 
 def query_ollama(instruction: str, urls: List[str], model: str,
                  timeout_s: float = REQUEST_TIMEOUT_S) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
-    payload = json.dumps({"model": model, "temperature": 0.0, "max_tokens": 120, "messages": [
+    # reasoning_effort "none": thinking models (Qwen 3.5) would otherwise spend max_tokens on hidden reasoning and answer nothing.
+    payload = json.dumps({"model": model, "temperature": 0.0, "max_tokens": 120, "reasoning_effort": "none", "messages": [
         {"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": instruction}]}).encode()
     for url in urls:
         try:

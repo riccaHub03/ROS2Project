@@ -19,6 +19,7 @@ Envelope::
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import logging
 import time
@@ -65,6 +66,15 @@ def write_json(path: Path | str, payload: Any) -> Path:
 
 def read_json(path: Path | str) -> Any:
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def file_sha256(path: Path | str) -> str:
+    """SHA-256 of a file: lets a downstream stage prove its input comes from the same capture."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 @dataclass
