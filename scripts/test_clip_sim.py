@@ -42,6 +42,27 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def convex_proxy(local_points):
+    """Condition hull construction to avoid metre-scale face removal.
+
+    Trimesh's default hull processing can remove near-degenerate facets from
+    a small grasp-zone hull and leave it open. Use SciPy's triangulation at
+    unit extent, with original vertices and no automatic face removal.
+    """
+    points = np.asarray(local_points, dtype=float)
+    if points.ndim != 2 or points.shape[1] != 3 or len(points) < 4 or not np.isfinite(points).all():
+        raise ValueError('Convex proxy needs at least four finite 3D points')
+    scale = float(np.ptp(points, axis=0).max())
+    if scale <= 0:
+        raise ValueError('Convex proxy has zero extent')
+    from scipy.spatial import ConvexHull
+    hull = ConvexHull(points / scale)
+    mesh = trimesh.Trimesh(vertices=points, faces=hull.simplices, process=False)
+    mesh.remove_unreferenced_vertices()
+    mesh.fix_normals(multibody=True)
+    return mesh
+
+
 def prepare(run, clip, config, out):
     grasp = StageReport.load(run / 'grasp_graspgen.json', expect_stage='grasp').data
     capture = StageReport.load(run / 'real_capture.json', expect_stage='real_capture').data
@@ -75,7 +96,7 @@ def prepare(run, clip, config, out):
     moved = points @ mapping[:3, :3].T + mapping[:3, 3]
     lo, hi = moved.min(axis=0), moved.max(axis=0)
     center = (lo + hi) / 2
-    mesh = trimesh.points.PointCloud(moved - center).convex_hull
+    mesh = convex_proxy(moved - center)
     if not mesh.is_volume or np.min(hi - lo) <= .0005:
         raise ValueError('Cloud proxy must be a non-degenerate closed convex hull')
     mesh_path = out / 'clip_cloud_convex_proxy.obj'
@@ -99,6 +120,7 @@ def prepare(run, clip, config, out):
                 'T_sim_base_from_original_base': mapping.tolist(),
                 'T_clip_nominal_from_color': nominal.tolist(), 'placement_translation_m': shift.tolist(),
                 'proxy_mesh': str(mesh_path), 'proxy_extents_m': (hi - lo).tolist(),
+                'proxy_construction': 'unit-extent convex hull rescaled to metres; no added thickness or points',
                 'proxy_position_world_m': center.tolist(), 'scale_assumed_m_per_unit': clip_input['depth_scale_m_per_unit_assumed'],
                 'assumptions': ['single-view convex hull fills holes and does not recover hidden surfaces',
                                 'clip plane pose is nominal and simulation placement is hypothetical',

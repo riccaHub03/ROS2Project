@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 
 from pipeline.common import paths
 from pipeline.common.cli import run_cli, stage_parser
-from pipeline.common.report import StageError, StageReport, stage_run
+from pipeline.common.report import StageError, StageReport, stage_run, write_json
 from pipeline.common.scene import Config
 from pipeline.config_loader import load_environment_config
 
@@ -119,16 +119,23 @@ def parse_llm_json(raw: str) -> Dict[str, Any]:
     return json.loads(cleaned)
 
 
+def ollama_payload(instruction: str, model: str) -> Dict[str, Any]:
+    """The request is also saved verbatim for replay and video evidence."""
+    return {"model": model, "temperature": 0.0, "max_tokens": 120, "reasoning_effort": "none", "messages": [
+        {"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": instruction}]}
+
+
 def query_ollama(instruction: str, urls: List[str], model: str,
-                 timeout_s: float = REQUEST_TIMEOUT_S) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
+                 timeout_s: float = REQUEST_TIMEOUT_S, response_callback=None) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
     # reasoning_effort "none": thinking models (Qwen 3.5) would otherwise spend max_tokens on hidden reasoning and answer nothing.
-    payload = json.dumps({"model": model, "temperature": 0.0, "max_tokens": 120, "reasoning_effort": "none", "messages": [
-        {"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": instruction}]}).encode()
+    payload = json.dumps(ollama_payload(instruction, model)).encode()
     for url in urls:
         try:
             request = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(request, timeout=timeout_s) as resp:
                 content = json.loads(resp.read().decode())["choices"][0]["message"]["content"]
+            if response_callback is not None:
+                response_callback(content, url)
             return parse_llm_json(content.strip()), url
         except Exception as exc:  # network or malformed answer: try the next candidate
             log.debug("Ollama at %s unusable: %s", url, exc)
@@ -201,7 +208,18 @@ def run(instruction: str = DEFAULT_INSTRUCTION, *, tool_hint: Optional[str] = No
         if require_llm and expected_instrument:
             query += (f"\nScene context: the only available instrument is {expected_instrument!r}. "
                       "Use its exact name when it matches the request; do not substitute it for another requested tool.")
-        parsed, url = (None, None) if offline else query_ollama(query, candidate_urls(ollama_url), model, timeout_s=timeout_s)
+        if not offline:
+            prompt_file = write_json(out.parent / "plan_prompt.json", ollama_payload(query, model))
+            report.artifacts["prompt_json"] = str(prompt_file)
+        responses = []
+
+        def save_response(content, endpoint):
+            responses.append({"endpoint": endpoint, "raw_text": content})
+            response_file = write_json(out.parent / "plan_responses.json", responses)
+            report.artifacts["responses_json"] = str(response_file)
+
+        parsed, url = (None, None) if offline else query_ollama(query, candidate_urls(ollama_url), model,
+                                                             timeout_s=timeout_s, response_callback=save_response)
         if require_llm and (parsed is None or not url):
             raise StageError(STAGE, "Ollama unavailable or invalid response; deterministic fallback disabled")
         if require_llm:

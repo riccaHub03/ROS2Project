@@ -45,7 +45,7 @@ from PIL import Image, ImageDraw
 from pipeline import plan as plan_stage
 from pipeline.common import paths
 from pipeline.common.cli import run_cli, stage_parser
-from pipeline.common.report import StageError, StageReport, file_sha256, stage_run
+from pipeline.common.report import StageError, StageReport, file_sha256, stage_run, write_json
 from pipeline.common.vision import TARGET_COLOR, blend
 
 STAGE = "real_refinement"
@@ -415,6 +415,13 @@ def to_native_messages(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+def ollama_payload(messages, model, thinking=False, schema=None):
+    """Exact native request, shared by inference and the saved evidence."""
+    return {"model": model, "stream": False, "think": bool(thinking), "format": schema or "json",
+            "options": {"temperature": 0.0, "num_ctx": NUM_CTX, "num_predict": 6000 if thinking else 1200},
+            "messages": to_native_messages(messages)}
+
+
 def ask_llm(messages: List[Dict[str, Any]], urls: Sequence[str], model: str, timeout_s: float, thinking: bool = False,
             schema: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], str, str]:
     """POST the chat to the first reachable Ollama; returns (parsed JSON, url, raw text). Raises on any failure.
@@ -423,9 +430,7 @@ def ask_llm(messages: List[Dict[str, Any]], urls: Sequence[str], model: str, tim
     always well-formed and the labels are always from the closed set), and ``think`` on/off
     (a thinking model otherwise spends the whole token budget reasoning; here it is ~5 tokens/s, so it is off by default).
     """
-    payload = json.dumps({"model": model, "stream": False, "think": bool(thinking), "format": schema or "json",
-                          "options": {"temperature": 0.0, "num_ctx": NUM_CTX, "num_predict": 6000 if thinking else 1200},
-                          "messages": to_native_messages(messages)}).encode()
+    payload = json.dumps(ollama_payload(messages, model, thinking, schema)).encode()
     errors = []
     for url in urls:
         try:
@@ -488,9 +493,18 @@ def run(*, plan_path: Optional[str] = None, capture_path: Optional[str] = None, 
             image = render_view(rgb, mask, view_geo)
             messages = build_messages(rules, plan, seg, slice_features(view_geo, view_holes), view_geo,
                                       png_base64(image) if use_image else None)
+            prompt_file = out / f"real_refine_prompt_{k + 1:02d}.json"
+            write_json(prompt_file, ollama_payload(messages, model, thinking, RESPONSE_SCHEMA))
+            image_file = out / f"real_refine_view_{k + 1:02d}.png"
+            image.save(image_file)
+            report.artifacts[f"prompt_{k + 1:02d}_json"] = str(prompt_file)
+            report.artifacts[f"view_{k + 1:02d}_png"] = str(image_file)
             log.info("asking %s (%d/%d%s) to label the %d slices (%d px, rules %s)", model, k + 1, votes_n,
                      ", axis flipped" if flipped else "", SLICES, len(geometry["t"]), rules_file.name)
             raw, url, text = ask(messages, urls, model, timeout_s, thinking, RESPONSE_SCHEMA)
+            response_file = out / f"real_refine_response_{k + 1:02d}.json"
+            write_json(response_file, {"model": model, "endpoint": url, "raw_text": text, "parsed_response": raw})
+            report.artifacts[f"response_{k + 1:02d}_json"] = str(response_file)
             first_url = first_url or url
             answer = parse_answer(raw)
             normal_labels = answer["labels"][::-1] if (flipped and answer["labels"]) else answer["labels"]
@@ -538,7 +552,7 @@ def run(*, plan_path: Optional[str] = None, capture_path: Optional[str] = None, 
         render_view(rgb, mask, geometry, [(0.0, fit["a_region_ends_at"], fit["end_a"]),
                                           (fit["b_region_starts_at"], 1.0, fit["end_b"]),
                                           (applied_from, applied_to, "grasp")]).save(overlay_png)
-        report.artifacts = {"mask_png": str(mask_png), "overlay_png": str(overlay_png)}
+        report.artifacts.update(mask_png=str(mask_png), overlay_png=str(overlay_png))
         blade_end = "A" if fit["end_a"] == "blade" else "B"
         report.data = {"model": model, "endpoint": first_url, "used_image": use_image, "thinking": thinking,
                        "rules_file": str(rules_file), "rules_sha256": hashlib.sha256(rules.encode()).hexdigest(),

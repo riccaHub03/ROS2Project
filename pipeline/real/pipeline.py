@@ -1,4 +1,4 @@
-"""Real-image pipeline: plan -> capture -> segment -> deproject -> grasp.
+"""Real-image pipeline: plan -> capture -> segment -> refine -> deproject -> grasp -> optional simulation/video.
 
 Run:  python run_pipeline_real.py --image data/inputs/surgical_scene.jpg          (from files)
       python run_pipeline_real.py --source ros2 --ee-frame lbr_link_ee         (live camera + TF)
@@ -18,7 +18,7 @@ from pipeline.common.vision import REAL_MIN_CONFIDENCE, SAM3_MODEL_ID, Sam3Segme
 from pipeline.orchestrate import Step, execute
 from pipeline.real import capture, deproject, refine, segment
 
-STAGES = ["plan", "capture", "segment", "refine", "deproject", "grasp", "simulate"]
+STAGES = ["plan", "capture", "segment", "refine", "deproject", "grasp", "simulate", "video"]
 log = logging.getLogger("pipeline.real")
 
 
@@ -69,6 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--sim-omit-return", action="store_true",
                         help="finish after the checked retreat instead of returning to the optional park pose")
     parser.add_argument("--sim-video", action="store_true", help="render the PyBullet preview to MP4 (requires ffmpeg)")
+    parser.add_argument("--evidence-video", action="store_true",
+                        help="after clip simulation, render prompts, SAM 3/refine, all GraspGen proposals and motion; implies --sim-video")
     parser.add_argument("--sim-grasp-attempts", type=int, default=3,
                         help="maximum independent GraspGen batches if candidates are rejected (default 3)")
     parser.add_argument("--from-stage", choices=STAGES, default=None)
@@ -125,6 +127,9 @@ def build_steps(args: argparse.Namespace) -> List[Step]:
             out_dir=str(out), clip_dir=args.clip_dir, source=args.source, config_path=args.config,
             omit_return=args.sim_omit_return, video=args.sim_video, max_attempts=args.sim_grasp_attempts,
             grasp_kwargs=grasp.backend_kwargs(args))))
+    if args.evidence_video:
+        from pipeline.real import evidence_video
+        steps.append(Step("video", lambda: evidence_video.run(out_dir=str(out))))
     return steps
 
 
@@ -132,6 +137,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     setup_logging(args.verbose)
     try:
+        if args.evidence_video:
+            if not args.simulate_deposit or args.source != "clip" or args.no_refine or args.refine_votes != 2:
+                raise StageError("pipeline", "--evidence-video requires --source clip --simulate-deposit and two refine votes")
+            args.sim_video = True
+        if "video" in (args.from_stage, args.stop_after) and not args.evidence_video:
+            raise StageError("pipeline", "video stage requires --evidence-video")
         if args.no_refine and "refine" in (args.from_stage, args.stop_after):
             raise StageError("pipeline", "--no-refine contradicts --from-stage/--stop-after refine")
         if (args.from_stage == "simulate" or args.stop_after == "simulate") and not args.simulate_deposit:

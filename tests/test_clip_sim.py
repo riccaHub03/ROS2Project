@@ -7,7 +7,7 @@ import numpy as np
 
 from pipeline.graspgen.config import load_config
 from pipeline.sim.gripper_geometry import ROBOTIQ_PROXY
-from scripts.test_clip_sim import ClipMotion
+from scripts.test_clip_sim import ClipMotion, convex_proxy
 
 
 class ClipMotionValidationTests(unittest.TestCase):
@@ -43,6 +43,17 @@ class ClipMotionValidationTests(unittest.TestCase):
         self.report['motion']['allowed'] = True
         with self.assertRaisesRegex(ValueError, 'must stay blocked'):
             self.adapter._check_source(self.report)
+
+    def test_small_hull_keeps_observed_vertices_and_metric_volume(self):
+        from scipy.spatial import ConvexHull
+        points = np.random.default_rng(31).normal(size=(215, 3)) * [.002, .006, .0004]
+        mesh = convex_proxy(points)
+        self.assertTrue(mesh.is_watertight)
+        self.assertTrue(mesh.is_volume)
+        np.testing.assert_allclose(mesh.extents, np.ptp(points, axis=0), atol=1e-14)
+        self.assertAlmostEqual(mesh.volume, ConvexHull(points).volume, delta=1e-17)
+        for vertex in mesh.vertices:
+            self.assertLess(np.linalg.norm(points-vertex, axis=1).min(), 1e-14)
 
 
 if __name__ == '__main__':
