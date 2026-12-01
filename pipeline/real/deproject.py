@@ -25,6 +25,7 @@ from pipeline.common.reconstruction import CameraModel, reconstruct
 from pipeline.common.report import StageError, StageReport, file_sha256, stage_run
 from pipeline.common.scene import ee_reference_source, round_list
 from pipeline.config_loader import load_environment_config
+from pipeline.real import calibration
 
 STAGE = "real_deprojection"
 log = logging.getLogger(STAGE)
@@ -44,6 +45,9 @@ def run(*, segmentation_path: Optional[str] = None, capture_path: Optional[str] 
         segmentation = StageReport.load(seg_file, expect_stage="real_segmentation")
         capture = StageReport.load(capture_file, expect_stage="real_capture")
         config = load_environment_config(config_path)
+        measured_calibration = capture.data.get("calibration")
+        if measured_calibration is not None:
+            calibration.check_base(config, measured_calibration)
 
         mask_png, mask_source, refined_zone = segmentation.artifact("mask_png"), "segmentation", None
         if refinement_file is not None:
@@ -78,6 +82,8 @@ def run(*, segmentation_path: Optional[str] = None, capture_path: Optional[str] 
                        "ee_reference_source": "tf" if live_ee else ee_reference_source(config),
                        "coordinate_frame_id": rec.transformer.base_frame.frame_id,
                        "robot_base_pose_world": rec.transformer.base_frame.to_dict()}
+        if measured_calibration is not None:
+            report.data["calibration"] = measured_calibration
         log.info("%d points | base centroid %s", len(rec.points_base), round_list(rec.centroid_base))
     return report
 

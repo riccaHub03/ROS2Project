@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -16,7 +17,7 @@ from pipeline.common.report import StageError, StageReport
 from pipeline.common.scene import Intrinsics
 from pipeline.config_loader import load_environment_config
 from pipeline.frame_transformer import FrameTransformer, RobotBaseFrame, matrix_from_quaternion, quaternion_from_matrix
-from pipeline.real import capture, deproject, preflight, ros_camera
+from pipeline.real import capture, deproject, pipeline, preflight, ros_camera
 
 ROOT = Path(__file__).resolve().parents[1]
 H, W = 48, 64
@@ -214,6 +215,73 @@ class LiveCaptureTests(unittest.TestCase):
         centroid_world = np.asarray(report.data["frames"]["world_frame"])
         # camera a z=1.15 m sopra il punto (0.6, -0.42), strumento a 1.048 m di profondita' -> z = 0.102 m
         np.testing.assert_allclose(centroid_world, [0.6, -0.42, 0.102], atol=0.02)
+
+    def calibration_files(self):
+        intrinsic = self.frame.intrinsics
+        k = np.array([[intrinsic.fx, 0, intrinsic.cx], [0, intrinsic.fy, intrinsic.cy], [0, 0, 1]])
+        distortion = [0.1, 0., 0., 0., 0.]
+        camera = dict(image_width=W, image_height=H, distortion_model="plumb_bob",
+                      camera_matrix={"data": k.ravel().tolist()}, distortion_coefficients={"data": distortion},
+                      rectification_matrix={"data": np.eye(3).ravel().tolist()},
+                      projection_matrix={"data": np.column_stack((k, np.zeros(3))).ravel().tolist()})
+        transform = np.eye(4)
+        position, quaternion = self.frame.camera_pose_world
+        transform[:3, :3] = matrix_from_quaternion(quaternion)
+        transform[:3, 3] = position
+        handeye = dict(verified_on_new_poses=True, base_frame="lbr_link_0", camera_frame=self.frame.camera_frame,
+                       flange_frame="lbr_link_ee", T_base_color_optical=transform.tolist(),
+                       intrinsics=dict(image_width_px=W, image_height_px=H, fx_px=intrinsic.fx, fy_px=intrinsic.fy,
+                                       cx_px=intrinsic.cx, cy_px=intrinsic.cy, distortion_model="plumb_bob",
+                                       distortion_k1_k2_p1_p2_k3=distortion))
+        files = {}
+        for key, data in (("intrinsics_yaml", camera), ("handeye_yaml", handeye)):
+            path = Path(self.temp.name) / f"{key}.yaml"
+            path.write_text(yaml.safe_dump(data))
+            files[key] = str(path)
+        return files
+
+    def test_calibrated_live_run_preserves_provenance_and_rejects_mismatches(self):
+        files = self.calibration_files()
+        frame = replace(self.frame, world_frame="lbr_link_0")
+        config = yaml.safe_load(self.config_file.read_text())
+        config["camera_overhead"]["extrinsics"]["verified"] = False
+        self.config_file.write_text(yaml.safe_dump(config))
+        kwargs = dict(source="ros2", out_dir=str(self.out), config_path=str(self.config_file), **files)
+        with patch.object(ros_camera, "acquire", return_value=frame) as acquire:
+            report = capture.run(**kwargs)
+        self.assertEqual(acquire.call_args.args[0]["world_frame"], "lbr_link_0")
+        self.assertEqual(acquire.call_args.args[0]["ee_frame"], "lbr_link_ee")
+        self.assertTrue(report.data["motion_safe"])
+        expected = report.data["calibration"]
+        mask_png = self.out / "mask.png"
+        Image.fromarray(np.full((H, W), 255, np.uint8)).save(mask_png)
+        StageReport("real_segmentation", artifacts={"mask_png": str(mask_png)}).save(self.out / paths.REAL_SEGMENTATION)
+        cloud = deproject.run(out_dir=str(self.out), config_path=str(self.config_file))
+        self.assertEqual(cloud.data["calibration"], expected)
+
+        with patch.object(ros_camera, "acquire", return_value=frame), patch.object(preflight, "check_software"):
+            before_run = preflight.run(**kwargs)
+        self.assertTrue(before_run.data["ready_for_capture_geometry"])
+        self.assertFalse(before_run.data["ready_for_motion"])
+
+        for change, error in (({"camera_pose_world": None}, "missing measured camera TF"),
+                              ({"ee_pose_world": None}, "missing measured robot flange"),
+                              ({"camera_pose_world": ([0., 0., 0.], nadir_quaternion())}, "TF differs"),
+                              ({"intrinsics": Intrinsics(W, H, 601, 600, W / 2, H / 2)}, "CameraInfo does not match")):
+            with self.subTest(change=change), self.assertRaisesRegex(StageError, error):
+                capture.run(live_frame=replace(frame, **change), **kwargs)
+
+    def test_resume_rejects_captures_from_different_yaml(self):
+        files = self.calibration_files()
+        capture.run(source="ros2", out_dir=str(self.out), config_path=str(self.config_file),
+                    live_frame=replace(self.frame, world_frame="lbr_link_0"), **files)
+        path = Path(files["handeye_yaml"])
+        path.write_text(path.read_text() + "# changed file\n")
+        with patch.object(pipeline, "execute") as execute:
+            exit_code = pipeline.main(["--source", "ros2", "--from-stage", "segment", "--out-dir", str(self.out),
+                                       "--intrinsics-yaml", files["intrinsics_yaml"], "--handeye-yaml", str(path)])
+        self.assertEqual(exit_code, 1)
+        execute.assert_not_called()
 
     def test_source_arguments_default_to_file(self):
         import argparse

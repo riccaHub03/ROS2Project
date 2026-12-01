@@ -38,7 +38,7 @@ from pipeline.common.report import StageError, StageReport, stage_run, write_jso
 from pipeline.common.scene import Intrinsics, camera_intrinsics, get_tray
 from pipeline.config_loader import load_environment_config
 from pipeline.frame_transformer import matrix_from_quaternion
-from pipeline.real import ros_camera
+from pipeline.real import calibration, ros_camera
 
 STAGE = "real_capture"
 log = logging.getLogger(STAGE)
@@ -98,6 +98,8 @@ def add_source_arguments(parser, *, include_clip: bool = True) -> None:
     group.add_argument("--ee-frame", default=None, help="TF frame of the end-effector/flange: read at capture time")
     group.add_argument("--timeout", type=float, default=None, dest="timeout_s", help="seconds to wait for messages")
     group.add_argument("--depth-frames", type=int, default=None, help="depth frames for the median (default 1; >1 is diagnostic)")
+    group.add_argument("--intrinsics-yaml", help="measured CameraInfo YAML; pair with --handeye-yaml")
+    group.add_argument("--handeye-yaml", help="verified hand-eye YAML; require live CameraInfo and TF to match both files")
 
 
 ROS_OPTION_KEYS = ("color_topic", "depth_topic", "camera_info_topic", "world_frame", "camera_frame", "ee_frame",
@@ -106,6 +108,7 @@ ROS_OPTION_KEYS = ("color_topic", "depth_topic", "camera_info_topic", "world_fra
 
 def source_kwargs(args) -> dict:
     return {"source": args.source, "ros": {k: getattr(args, k) for k in ROS_OPTION_KEYS},
+            "intrinsics_yaml": getattr(args, "intrinsics_yaml", None), "handeye_yaml": getattr(args, "handeye_yaml", None),
             "clip": {"directory": getattr(args, "clip_dir", None), "index": getattr(args, "frame_index", 0),
                      "depth_scale": getattr(args, "depth_scale", None), "crop": getattr(args, "crop", None)}}
 
@@ -156,19 +159,30 @@ def run(*, image: Optional[str] = None, depth: Optional[str] = None,
         intrinsics: Optional[Sequence[float]] = None, plan_path: Optional[str] = None,
         config_path: Optional[str] = None, out_dir: Optional[str] = None,
         report_path: Optional[str] = None, source: str = "file", ros: Optional[dict] = None,
-        live_frame: Optional[ros_camera.LiveFrame] = None, clip: Optional[dict] = None) -> StageReport:
+        live_frame: Optional[ros_camera.LiveFrame] = None, clip: Optional[dict] = None,
+        intrinsics_yaml: Optional[str] = None, handeye_yaml: Optional[str] = None) -> StageReport:
     out = paths.output_dir(out_dir)
     plan_file = paths.resolve(plan_path, paths.PLAN, out)
     with stage_run(STAGE, paths.output_report(report_path, paths.REAL_CAPTURE, out),
                    inputs={"image": image, "depth": depth, "plan": plan_file if plan_file.exists() else None,
-                           "config": config_path}, logger=log) as report:
+                           "config": config_path, "intrinsics_yaml": intrinsics_yaml, "handeye_yaml": handeye_yaml},
+                   logger=log) as report:
         config = load_environment_config(config_path)
+        expected_calibration = calibration.load(source, intrinsics_yaml, handeye_yaml)
         live = None
         clip_info = None
         if source not in ("file", "clip", "ros2"):
             raise ValueError(f"unknown capture source: {source}")
         if source == "ros2":
-            live = live_frame or ros_camera.acquire(ros_camera.resolve_options(config, ros))
+            if expected_calibration is not None:
+                if image is not None or depth is not None or intrinsics is not None:
+                    raise StageError(STAGE, "the calibrated ROS 2 run takes RGB-D from ROS, not file or numeric overrides")
+                calibration.check_base(config, expected_calibration)
+                ros = calibration.live_overrides(ros, expected_calibration)
+            options = ros_camera.resolve_options(config, ros)
+            live = live_frame or ros_camera.acquire(options)
+            if expected_calibration is not None:
+                calibration.check_live(live, config, expected_calibration)
             img = Image.fromarray(live.rgb)
             report.inputs["image"] = f"ros2:{live.options['color_topic']}"
             source_name = report.inputs["image"]
@@ -226,7 +240,7 @@ def run(*, image: Optional[str] = None, depth: Optional[str] = None,
                 report.warn(log, f"no TF {live.world_frame} -> {live.camera_frame}: using the NOMINAL camera pose "
                                  "from the YAML; publish the hand-eye calibration as a TF")
         camera = CameraModel(list(position), list(target), Intrinsics(w, h, fx, fy, cx, cy), orientation)
-        extrinsics_verified = bool(extr.get("verified", False))
+        extrinsics_verified = expected_calibration is not None or bool(extr.get("verified", False))
         if not extrinsics_verified:
             report.warn(log, "camera extrinsics are NOT verified (camera_overhead.extrinsics.verified is false): "
                              "hand-eye calibration required before robot motion")
@@ -285,6 +299,8 @@ def run(*, image: Optional[str] = None, depth: Optional[str] = None,
                     "position_xyz_m": [round(v, 5) for v in live.ee_pose_world[0]],
                     "quaternion_xyzw": [round(v, 6) for v in live.ee_pose_world[1]],
                     "frame_id": live.world_frame, "child_frame": live.options["ee_frame"], "source": "tf"}
+        if expected_calibration is not None:
+            report.data["calibration"] = expected_calibration
         log.info("captured %s (%dx%d), depth %s, motion_safe=%s", source_name, w, h, depth_source, motion_safe)
     return report
 

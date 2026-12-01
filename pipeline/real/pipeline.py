@@ -16,7 +16,7 @@ from pipeline.common.cli import setup_logging
 from pipeline.common.report import StageError, StageReport
 from pipeline.common.vision import REAL_MIN_CONFIDENCE, SAM3_MODEL_ID, Sam3Segmenter
 from pipeline.orchestrate import Step, execute
-from pipeline.real import capture, deproject, refine, segment
+from pipeline.real import calibration, capture, deproject, refine, segment
 
 STAGES = ["plan", "capture", "segment", "refine", "deproject", "grasp", "simulate", "video"]
 log = logging.getLogger("pipeline.real")
@@ -137,6 +137,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     setup_logging(args.verbose)
     try:
+        expected_calibration = calibration.load(args.source, args.intrinsics_yaml, args.handeye_yaml)
         if args.evidence_video:
             if not args.simulate_deposit or args.source != "clip" or args.no_refine or args.refine_votes != 2:
                 raise StageError("pipeline", "--evidence-video requires --source clip --simulate-deposit and two refine votes")
@@ -160,13 +161,21 @@ def main(argv: Optional[List[str]] = None) -> int:
             raise StageError("pipeline", "--sim-grasp-attempts must be between 1 and 10")
         if args.simulate_deposit and args.graspgen_config is None:
             args.graspgen_config = str(paths.project_root() / "config/graspgen_simulation.yaml")
-        if (args.source == "clip" or args.simulate_deposit) and args.from_stage in (None, "plan"):
+        if (args.source == "clip" or args.simulate_deposit or expected_calibration is not None) and args.from_stage in (None, "plan"):
             output = paths.output_dir(args.out_dir, create=False)
             if output.exists() and any(output.iterdir()):
                 raise StageError("pipeline", f"output directory is not empty: {output}; choose a new --out-dir")
         if args.from_stage not in (None, "plan", "capture") and (args.require_llm or args.expected_keyword):
             saved = StageReport.load(paths.output_dir(args.out_dir) / paths.PLAN, expect_stage="plan")
             check_plan(saved, require_llm=args.require_llm, expected_keyword=args.expected_keyword)
+        if expected_calibration is not None and args.from_stage not in (None, "plan", "capture"):
+            output = paths.output_dir(args.out_dir)
+            report_names = [paths.REAL_CAPTURE]
+            if args.from_stage in ("grasp", "simulate", "video"):
+                report_names.append(paths.REAL_DEPROJECTION)
+            for name in report_names:
+                if StageReport.load(output / name).data.get("calibration") != expected_calibration:
+                    raise StageError("pipeline", f"{name} used a different calibration; run again from capture")
         execute(build_steps(args), start_at=args.from_stage, stop_after=args.stop_after)
     except StageError as exc:
         log.error("%s", exc)

@@ -207,7 +207,7 @@ posa della camera e dell'end-effector. Prima di ogni prova c'è un controllo che
 | Posa dell'end-effector dalla TF a ogni cattura | **pronta** (`--ee-frame`) |
 | Segmentazione SAM 3, nuvola di punti, geometria di presa, verifica IK/collisioni | pronte (software, nessun dispositivo) |
 | Preflight prima della prova | **pronto** |
-| Calibrazione mano-occhio | **da fare** con il vostro setup: il codice non la esegue |
+| Calibrazione mano-occhio | Script di raccolta e stima per camera fissa e scacchiera sulla flangia, da verificare sulla vostra cella. [Procedura D456](docs/realsense.md#calibrazione-mano-occhio-con-scacchiera-sulla-flangia) |
 | Camera RealSense D456 su PC Windows + WSL (dal vivo con un ponte di rete Windows → container, oppure da registrazioni) | ponte provato con una scena sintetica fino a preflight e cattura; da provare con la camera ([docs/realsense.md](docs/realsense.md)) |
 | Movimento del KUKA reale (MoveIt / ros2_control, driver della pinza) | **non implementato**: il nodo `surgical_executor` parla solo con la piattaforma di simulazione |
 | Pinza reale | la presa è calcolata per la pinza dimostrativa da 80 mm; con la Robotiq 2F-140 (GraspGen) il movimento resta bloccato |

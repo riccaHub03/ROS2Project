@@ -117,6 +117,8 @@ def run(*, deprojection_path=None, plan_path=None, out_dir=None, report_path=Non
         dep = StageReport.load(dep_file)
         if not dep.stage.endswith("_deprojection"):
             raise StageError("grasp", f"{dep_file} is not a deprojection report")
+        if "calibration" in dep.data:
+            report.data["calibration"] = dep.data["calibration"]
         ply = Path(dep.artifacts["pointcloud_ply"])
         if not ply.is_absolute():
             ply = dep_file.resolve().parent / ply

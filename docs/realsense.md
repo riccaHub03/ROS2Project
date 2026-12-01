@@ -110,8 +110,8 @@ programma deve usarla** (ponte, RealSense Viewer, `usbipd attach`).
    ```bash
    bash scripts/rs_windows.sh scripts/calibrate_camera.py --realsense --size 640x480 --fps 15 --pattern 9x6 --square-mm 25
    ```
-   SPAZIO cattura una posa, C calcola, Q esce. Il risultato va in `data/calibration/camera_intrinsics.json` con il
-   confronto con le intrinseche di fabbrica. Si può calibrare anche da una registrazione (passo 4, poi
+   SPAZIO cattura una posa, C calcola, Q esce. Il risultato va in `data/calibration/camera_intrinsics.yaml`, nel
+   formato ROS CameraInfo, con il confronto con le intrinseche di fabbrica. Si può calibrare anche da una registrazione (passo 4, poi
    `--video data/calibration/<nome>/color.mp4`).
 4. **Esportazione** di una registrazione (nel container, oppure con `rs_windows.sh`):
    ```bash
@@ -127,6 +127,47 @@ programma deve usarla** (ponte, RealSense Viewer, `usbipd attach`).
    Pubblica `/camera/color/image_raw`, `/camera/aligned_depth_to_color/image_raw` e `/camera/color/camera_info`
    (frame `camera_color_optical_frame`): sono i nomi predefiniti di `camera_overhead.ros2` nel YAML. Come dal vivo,
    `pipeline.real` vuole anche la TF `world → camera_color_optical_frame` (calibrazione mano-occhio, vedi il README).
+
+## Calibrazione mano-occhio con scacchiera sulla flangia
+
+Con la D456 fissa, fissare rigidamente la scacchiera alla flangia. Servono le intrinseche del flusso colore grezzo alla risoluzione calibrata, il lato misurato dei quadrati e la TF `lbr_link_0 ← lbr_link_ee` del KUKA. Lo script abbina gli angoli rilevati alla posa della flangia al timestamp dell'immagine. La posa della scacchiera sulla flangia viene stimata insieme alla posa della camera.
+
+Dal runtime ROS 2 con OpenCV (`opencv-python` oppure `opencv-python-headless`), driver del robot e topic colore disponibili, raccogliere circa 16 pose fermando il braccio prima di ogni Invio. Variare la rotazione su due assi. Usare `q` per terminare. Il comando usa **21 mm come esempio** per una scacchiera con 4×6 angoli interni. Sostituire il valore con la propria misura e adattare `--color-topic` e i nomi dei frame alla TF della cella.
+
+```bash
+python3 scripts/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21 \
+  --output data/calibration/handeye_fit.jsonl
+python3 scripts/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21 \
+  --output data/calibration/handeye_verify.jsonl
+python3 scripts/calibrate_hand_eye.py solve --samples data/calibration/handeye_fit.jsonl \
+  --verify-samples data/calibration/handeye_verify.jsonl \
+  --output data/calibration/handeye_result.yaml
+```
+
+Anche per la seconda raccolta lasciare camera e scacchiera fissate allo stesso modo e acquisire almeno sei nuove pose. `collect` legge `camera_intrinsics.yaml` per impostazione predefinita. Con `--intrinsics` si può usare anche un JSON prodotto dalla versione precedente.
+
+## Usare i file nella run ROS 2
+
+- **Intrinseche.** Caricare `camera_intrinsics.yaml` nel nodo che pubblica il `CameraInfo` del flusso colore, se il nodo supporta file di calibrazione. Ad esempio, con un publisher che espone `camera_info_url` passare l'URI `file:///percorso/assoluto/camera_intrinsics.yaml`. La pipeline legge il topic, quindi verificare i valori effettivamente pubblicati. Il file descrive il colore grezzo. Per la geometria live verificata, fornire colore rettificato, profondità allineata a quel colore e `CameraInfo` coerente con il flusso rettificato.
+- **Mano-occhio.** Dopo il superamento della verifica, eseguire il `publish_tf_command` contenuto in `handeye_result.yaml` e lasciare il publisher attivo. Pubblica la TF dalla base alla radice della camera (`camera_link` per impostazione predefinita). Il driver della D456 mantiene la sua TF interna fino al frame ottico. Se il ponte pubblica solo le immagini e il frame ottico è privo di genitore nella TF, indicare quel frame con `--camera-root-frame` in entrambe le raccolte. La pipeline deve risolvere la TF dal proprio `world_frame` al frame ottico, direttamente dalla base se coincidono o attraverso la TF tra mondo e base.
+
+Passare entrambi i file al preflight e al launcher. Con questi argomenti, la base calibrata è il riferimento della scena e la flangia è letta da TF. `environment.kuka_base` deve indicare la stessa base con posa identità. Configurare il topic colore rettificato, il suo `CameraInfo` e la profondità allineata a quello stesso flusso. Il controllo si ferma se CameraInfo o TF differiscono dai file, se manca una TF al timestamp della cattura o se la mano-occhio non ha superato la verifica su pose nuove.
+
+```bash
+python3 -m pipeline.real.preflight --source ros2 \
+  --intrinsics-yaml data/calibration/camera_intrinsics.yaml \
+  --handeye-yaml data/calibration/handeye_result.yaml
+
+python3 run_pipeline_real.py --source ros2 \
+  --intrinsics-yaml data/calibration/camera_intrinsics.yaml \
+  --handeye-yaml data/calibration/handeye_result.yaml \
+  --instruction 'Pick the surgical scissors from tray 2 and place them in tray 1.' \
+  --grasp-backend graspgen --stop-after grasp --out-dir data/outputs/d456_calibrated_run
+```
+
+I report di cattura, deproiezione e GraspGen riportano i file di calibrazione e i loro hash. Il comando produce proposte di presa. L'esecuzione fisica richiede ancora il backend del braccio e della pinza, la calibrazione del TCP e la validazione della traiettoria nella cella.
+
+Un nuovo posizionamento degli strumenti richiede una nuova acquisizione RGB-D. Ripetere la mano-occhio se cambia la posa relativa della camera rispetto alla base.
 
 ## Note
 

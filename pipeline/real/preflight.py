@@ -26,7 +26,7 @@ from pipeline.common.cli import setup_logging, stage_parser
 from pipeline.common.report import StageError, StageReport, stage_run
 from pipeline.config_loader import load_environment_config
 from pipeline.frame_transformer import RobotBaseFrame
-from pipeline.real import ros_camera
+from pipeline.real import calibration, ros_camera
 
 STAGE = "real_preflight"
 log = logging.getLogger(STAGE)
@@ -45,10 +45,13 @@ class Checks:
         return any(c["status"] == status for c in self.items)
 
 
-def check_config(checks: Checks, config: Dict[str, Any], ros: Dict[str, Any], ee_from_tf: bool) -> Dict[str, bool]:
+def check_config(checks: Checks, config: Dict[str, Any], ros: Dict[str, Any], ee_from_tf: bool,
+                 calibration_matched: bool = False) -> Dict[str, bool]:
     cam = config.get("camera_overhead", {})
     verified = bool(cam.get("extrinsics", {}).get("verified", False))
-    if verified:
+    if calibration_matched:
+        checks.add(OK, "config: estrinseche verificate", "TF confrontata con lo YAML mano-occhio verificato")
+    elif verified:
         checks.add(OK, "config: estrinseche verificate", "camera_overhead.extrinsics.verified: true")
     else:
         checks.add(WARN, "config: estrinseche NON verificate",
@@ -72,7 +75,7 @@ def check_config(checks: Checks, config: Dict[str, Any], ros: Dict[str, Any], ee
     else:
         checks.add(OK, "frame: base e world coerenti",
                    f"base '{base.frame_id}' in world '{ros['world_frame']}' ({'identita' if identity else 'posa da YAML'})")
-    return {"extrinsics_verified": verified, "ee_pose_available": ee_from_tf or configured_ee}
+    return {"extrinsics_verified": verified or calibration_matched, "ee_pose_available": ee_from_tf or configured_ee}
 
 
 def check_software(checks: Checks, grasp_backend: str, graspgen_config: Optional[str]) -> None:
@@ -116,7 +119,8 @@ def check_software(checks: Checks, grasp_backend: str, graspgen_config: Optional
         checks.add(SKIP, "GraspGen", "backend PCA selezionato")
 
 
-def check_camera(checks: Checks, config: Dict[str, Any], ros: Dict[str, Any]) -> Dict[str, Any]:
+def check_camera(checks: Checks, config: Dict[str, Any], ros: Dict[str, Any],
+                 expected_calibration=None) -> Dict[str, Any]:
     state = {"camera_ok": False, "tf_camera": False, "ee_tf": False}
     try:
         frame = ros_camera.acquire(ros)
@@ -124,6 +128,14 @@ def check_camera(checks: Checks, config: Dict[str, Any], ros: Dict[str, Any]) ->
         checks.add(FAIL, "camera ROS 2", str(exc).split("] ", 1)[-1],
                    "avviare il driver della camera (profondita' allineata al colore) e controllare i nomi dei topic")
         return state
+    if expected_calibration is not None:
+        try:
+            calibration.check_live(frame, config, expected_calibration)
+        except StageError as exc:
+            checks.add(FAIL, "calibrazione live", str(exc))
+            return state
+        checks.add(OK, "calibrazione live", "CameraInfo e TF corrispondono agli YAML")
+        state["calibration"] = expected_calibration
     h, w = frame.rgb.shape[:2]
     checks.add(OK, "camera: immagini", f"{w}x{h}, colore e profondita' allineati, scarto {abs(frame.color_stamp - frame.depth_stamp) * 1000:.0f} ms, "
                                        f"mediana su {frame.depth_frames_used} fotogrammi")
@@ -168,19 +180,24 @@ def check_camera(checks: Checks, config: Dict[str, Any], ros: Dict[str, Any]) ->
 
 def run(*, source: str = "ros2", ros: Optional[dict] = None, config_path: Optional[str] = None,
         grasp_backend: str = "graspgen", graspgen_config: Optional[str] = None, out_dir: Optional[str] = None,
-        report_path: Optional[str] = None) -> StageReport:
+        report_path: Optional[str] = None, intrinsics_yaml: Optional[str] = None,
+        handeye_yaml: Optional[str] = None) -> StageReport:
     out = paths.output_dir(out_dir)
     with stage_run(STAGE, paths.output_report(report_path, "real_preflight.json", out),
                    inputs={"config": config_path}, logger=log) as report:
         config = load_environment_config(config_path)
+        expected_calibration = calibration.load(source, intrinsics_yaml, handeye_yaml)
+        if expected_calibration is not None:
+            ros = calibration.live_overrides(ros, expected_calibration)
         options = ros_camera.resolve_options(config, ros)
         checks = Checks()
         state: Dict[str, Any] = {}
         if source == "ros2":
-            state.update(check_camera(checks, config, options))
+            state.update(check_camera(checks, config, options, expected_calibration))
         else:
             checks.add(SKIP, "camera ROS 2", "sorgente 'file': nessuna camera da controllare")
-        config_state = check_config(checks, config, options, ee_from_tf=bool(state.get("ee_tf")))
+        config_state = check_config(checks, config, options, ee_from_tf=bool(state.get("ee_tf")),
+                                    calibration_matched="calibration" in state)
         check_software(checks, grasp_backend, graspgen_config)
         ready = (source == "ros2" and state.get("camera_ok") and state.get("tf_camera") and state.get("measured_depth")
                  and state.get("geometry_ok")
@@ -189,6 +206,8 @@ def run(*, source: str = "ros2", ros: Optional[dict] = None, config_path: Option
         report.data = {"source": source, "checks": checks.items, "ready_for_capture_geometry": bool(ready),
                        "ready_for_motion": False,
                        "ros2_options": options}
+        if "calibration" in state:
+            report.data["calibration"] = state["calibration"]
         for item in checks.items:
             if item["status"] in (WARN, FAIL):
                 report.warn(log, f"{item['name']}: {item['detail']}")
@@ -225,7 +244,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         report = run(source=args.source, ros=capture.source_kwargs(args)["ros"], config_path=args.config,
                      grasp_backend=args.grasp_backend, graspgen_config=args.graspgen_config, out_dir=args.out_dir,
-                     report_path=args.report)
+                     report_path=args.report, intrinsics_yaml=args.intrinsics_yaml, handeye_yaml=args.handeye_yaml)
     except StageError as exc:
         logging.getLogger("cli").error("%s", exc)
         return 1

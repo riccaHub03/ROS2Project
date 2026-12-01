@@ -19,7 +19,6 @@ data/inputs/*
 *.jpg
 *.jpeg
 *.png
-*.mp4
 *.avi
 *.npy
 *.npz

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Calibrazione intrinseca della camera con anteprima dal vivo (OpenCV + scacchiera).
 
-Dipendenze: numpy e opencv-python (con GUI, NON la variante headless); pyrealsense2 per --realsense
+Dipendenze: numpy, PyYAML e opencv-python (con GUI, NON la variante headless); pyrealsense2 per --realsense
 (vedi requirements-calibration.txt).
 
   python scripts/calibrate_camera.py --realsense --size 640x480 --fps 15   # RealSense dal vivo (anche su Windows)
@@ -25,6 +25,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import yaml
 
 CRITERIA = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 40, 0.001)
 
@@ -147,12 +148,31 @@ def save_result(path: Path, rms, k, dist, size, errors, args, factory=None) -> N
     if factory:
         result["factory_intrinsics"] = factory
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(result, indent=2))
+    if path.suffix.lower() == ".json":
+        path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    else:
+        def camera_info_matrix(value):
+            rows, cols = value.shape
+            return {"rows": rows, "cols": cols, "data": value.ravel().tolist()}
+
+        data = {
+            "image_width": size[0],
+            "image_height": size[1],
+            "camera_name": args.camera_name,
+            "camera_matrix": camera_info_matrix(k),
+            "distortion_model": result["distortion_model"],
+            "distortion_coefficients": camera_info_matrix(np.asarray(result["distortion_k1_k2_p1_p2_k3"]).reshape(1, -1)),
+            "rectification_matrix": camera_info_matrix(np.eye(3)),
+            "projection_matrix": camera_info_matrix(np.column_stack((k, np.zeros(3)))),
+            "calibration": {key: value for key, value in result.items() if key not in (
+                "image_width_px", "image_height_px", "fx_px", "fy_px", "cx_px", "cy_px",
+                "distortion_model", "distortion_k1_k2_p1_p2_k3")},
+        }
+        path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     print(f"\nCalibrazione salvata in {path}")
     print(f"  RMS riproiezione: {rms:.3f} px   (buono: < 0.5, accettabile: < 1.0)")
-    print("  Da copiare in config/surgical_environment.yaml -> camera_overhead:")
-    print(f"    intrinsics: {{fx_px: {k[0, 0]:.2f}, fy_px: {k[1, 1]:.2f}, cx_px: {k[0, 2]:.2f}, cy_px: {k[1, 2]:.2f}}}")
-    print(f"    width_px: {size[0]}\n    height_px: {size[1]}")
+    if path.suffix.lower() != ".json":
+        print("  Per ROS 2, caricare questo YAML nel publisher CameraInfo del flusso colore.")
     if factory:
         print(f"  Confronto con le intrinseche di fabbrica: fx {factory['fx_px']:.2f}, fy {factory['fy_px']:.2f}, "
               f"cx {factory['cx_px']:.2f}, cy {factory['cy_px']:.2f}")
@@ -187,12 +207,15 @@ def main() -> int:
     ap.add_argument("--pattern", default="9x6", help="angoli interni della scacchiera, colonne x righe")
     ap.add_argument("--square-mm", type=float, default=25.0, help="lato di un quadrato in mm")
     ap.add_argument("--video-step", type=int, default=15, help="con --video: un frame utile ogni N")
-    ap.add_argument("--out", default="data/calibration/camera_intrinsics.json")
+    ap.add_argument("--camera-name", default="camera", help="Nome della camera nel file CameraInfo YAML")
+    ap.add_argument("--out", default="data/calibration/camera_intrinsics.yaml", help="Risultato .yaml oppure .json legacy")
     ap.add_argument("--record-dir", default="data/calibration", help="dove salvare il video con il tasto V")
     ap.add_argument("--no-gui", action="store_true", help="solo con --video: nessuna finestra")
     args = ap.parse_args()
     if args.video and args.realsense:
         ap.error("--video e --realsense sono alternativi")
+    if Path(args.out).suffix.lower() not in (".yaml", ".yml", ".json"):
+        ap.error("--out richiede un file .yaml, .yml o .json")
 
     pattern = parse_pair(args.pattern, "x")
     objp = np.zeros((pattern[0] * pattern[1], 3), np.float32)
