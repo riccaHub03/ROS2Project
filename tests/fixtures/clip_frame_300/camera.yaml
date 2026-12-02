@@ -1,0 +1,23 @@
+intrinsics_color:
+  fu: 647.0325927734375
+  fv: 646.21875
+  ppu: 646.2774658203125
+  ppv: 378.82952880859375
+  width: 1280
+  height: 720
+intrinsics_depth:
+  fu: 647.0325927734375
+  fv: 646.21875
+  ppu: 646.2774658203125
+  ppv: 378.82952880859375
+  width: 1280
+  height: 720
+distortion_color:
+  model: distortion.inverse_brown_conrady
+  coeffs:
+  - -0.05449596419930458
+  - 0.06259966641664505
+  - -0.0004621211264748126
+  - 0.00022853427799418569
+  - -0.01960834302008152
+depth_aligned_to_color: true

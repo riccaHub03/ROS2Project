@@ -84,8 +84,8 @@ li pubblica come un driver camera. Quando la pipeline viene chiamata prende i fo
 Pubblica `/camera/color/image_raw` (`bgr8`), `/camera/aligned_depth_to_color/image_raw` (`16UC1`, mm), i rispettivi
 `camera_info` e usa il frame `camera_color_optical_frame`: sono i valori predefiniti di `camera_overhead.ros2`.
 L'ordine di avvio non conta: il mittente aspetta il ricevitore e si ricollega da solo se cade (e viceversa). Ogni
-10 s entrambi stampano i fotogrammi al secondo. Senza camera, `send --fake` manda una scena sintetica per provare la
-catena fino alla pipeline. Il ponte non pubblica la TF della camera: viene dalla calibrazione.
+10 s entrambi stampano i fotogrammi al secondo. Non esiste una modalità senza camera: nella pipeline reale entrano
+solo immagini vere. Il ponte non pubblica la TF della camera: viene dalla calibrazione.
 
 ## Registrazioni, calibrazione ed esportazione
 
@@ -195,7 +195,7 @@ Un nuovo posizionamento degli strumenti richiede una nuova acquisizione RGB-D. R
 
 | Cosa | Stato |
 |---|---|
-| Ponte dal vivo Windows → container con scena sintetica (`send --fake`) | provato: 15 fotogrammi/s, ritardo ~15–18 ms, dati integri (profondità e colori esatti), riconnessione automatica; `pipeline.real.preflight` tutto OK sulla camera, `pipeline.real.capture` dal vivo in 0,5 s |
+| Ponte dal vivo Windows → container (provato a suo tempo con una scena sintetica, modalità ora rimossa) | provato: 15 fotogrammi/s, ritardo ~15–18 ms, dati integri (profondità e colori esatti), riconnessione automatica; `pipeline.real.preflight` tutto OK sulla camera, `pipeline.real.capture` dal vivo in 0,5 s |
 | Velocità della rete interna Windows → WSL | misurata: ~620 MB/s (circa 400 coppie colore + profondità 640x480 al secondo) |
 | Script avviabili da WSL col Python di Windows (`rs_windows.sh`) | provato, con conda e con un venv (trovati entrambi da soli, pacchetti installati con `rs_windows.sh -m pip`) |
 | Calibrazione su un video sintetico con camera nota (fx = fy = 900) | provata: intrinseche ritrovate entro 1 px, RMS 0,19 px, uguale con OpenCV 4.6 e 4.14 |

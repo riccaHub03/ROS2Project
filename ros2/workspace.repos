@@ -1,25 +1,17 @@
-# Repository ROS 2 esterni, bloccati alle revisioni usate nel progetto.
-#   mkdir -p ROS2_workspace/src && vcs import ROS2_workspace/src < ros2/workspace.repos
-# (vcs: sudo apt install python3-vcstool). Il package del progetto (ros2/surgical_executor) NON e' qui:
-# viene compilato insieme a questi da scripts/ros2_build.sh.
+# Repository ROS 2 esterni per il robot REALE, alle revisioni del laptop del laboratorio (third_party/medrob_iiwa_kit/scripts/install.sh).
+# Un solo workspace (ROS2_workspace) con FRI 1.16: il controller KUKA del laboratorio parla FRI 1.16 e la 1.15 non e' compatibile.
+#   bash scripts/ros2_setup.sh      # clona questi repository in ROS2_workspace/src, imposta FRI 1.16, compila, compila il kit
+# lbr_fri_ros2_stack resta al commit del tag humble-v2.2.3 (lo stesso che config/robot.yaml usa per l'URDF dell'iiwa 7).
 repositories:
-  llm_ros:
-    type: git
-    url: https://github.com/jackysqing-max/llm_ros.git
-    version: a9b08b893f5a3ff171e98e878dcec638d44394b2
-  sam3_ros:
-    type: git
-    url: https://github.com/jackysqing-max/sam3_ros.git
-    version: 44c623747bde368fd7a6bdb37fa2bb0dad42c6a9
   fri:
     type: git
     url: https://github.com/lbr-stack/fri.git
-    version: dc7d613d42571e458dd62ea814a0a47a209487d8
+    version: 1995140f591e0e8be6010c28b896f1c72ac9e18c      # ramo fri-1.16
   lbr_fri_idl:
     type: git
     url: https://github.com/lbr-stack/lbr_fri_idl.git
-    version: e422bff2b3d70ec47853145b35645980df623a60
+    version: e422bff2b3d70ec47853145b35645980df623a60      # ramo fri-1
   lbr_fri_ros2_stack:
     type: git
     url: https://github.com/lbr-stack/lbr_fri_ros2_stack.git
-    version: 52f816bd59cbd2390efc890cca0ad61389e4ccb3
+    version: 52f816bd59cbd2390efc890cca0ad61389e4ccb3      # tag humble-v2.2.3

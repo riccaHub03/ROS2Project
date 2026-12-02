@@ -80,7 +80,7 @@ class RobotModel:
         else:
             urdf = Path(value)
         if not urdf.is_file():
-            raise FileNotFoundError(f"Robot {name}: {urdf} missing. Run bash scripts/run_ros2_system.sh prepare")
+            raise FileNotFoundError(f"Robot {name}: {urdf} missing. Run python3 -m pipeline.prepare_assets (in the container, without ROS sourced)")
         assets = {"urdf": file_sha256(urdf)}
         if settings["metadata"]:
             metadata_file = Path(settings["metadata"])

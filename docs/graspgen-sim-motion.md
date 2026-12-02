@@ -64,18 +64,12 @@ Lasciare aperto il server dopo `Model loaded and ready for inference` e
 Terminale 2, dalla stessa root:
 
 ```bash
-MPLCONFIGDIR="$PWD/.cache/matplotlib" .venv/bin/python run_pipeline_sim.py \
-  --gui --mode single --offline --vision ground-truth \
-  --tool "Bone Forceps" \
-  --config /home/alice/Projects/ROS2Project/config/graspgen_simulation_forceps.yaml \
-  --grasp-backend graspgen --graspgen-sim-motion \
-  --graspgen-config /home/alice/Projects/ROS2Project/config/graspgen_simulation.yaml \
-  --out-dir "/home/alice/Projects/ROS2Project/data/outputs/graspgen_pickplace_$(date +%Y%m%d_%H%M%S)"
+python3 run_pipeline_real.py --source clip --clip-dir data/recordings/clip/clip --frame-index 300 --depth-scale 0.001 \
+  --require-llm --simulate-deposit --sim-video --out-dir "data/outputs/clip_pickplace_$(date +%Y%m%d_%H%M%S)"
 ```
 
-La configurazione separata indica una mesh 3D-COSI Bone Forceps SmoothFusion
-esistente. Nessun fallback sintetico è ammesso. Un output già contenente una run
-viene rifiutato. Per osservare soltanto, aggiungere `--no-motion`.
+(La vecchia scena simulata con la mesh CAD e `run_pipeline_sim.py` è stata rimossa: la validazione del moto parte sempre da una
+nuvola reale.) Un output già contenente una run viene rifiutato.
 Q esce dalla finestra; P mette in pausa l'animazione; R ripete la pianificazione
 nella stessa scena ripristinata. G mostra/nasconde le altre proposte.
 

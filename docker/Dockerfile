@@ -34,7 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-humble-joint-state-publisher-gui \
     ros-humble-moveit-servo \
     && rm -rf /var/lib/apt/lists/*
-# Robot reale (third_party/medrob_iiwa_kit, scripts/medrob_setup.sh): iproute2 (ip, ss) e iputils-ping servono agli script di rete del
+# Robot reale (third_party/medrob_iiwa_kit, scripts/ros2_setup.sh): iproute2 (ip, ss) e iputils-ping servono agli script di rete del
 # kit e a diagnosticare la porta FRI (UDP 30200); usbutils (lsusb) a vedere l'adattatore USB-Ethernet; tmux apre driver, finestra e
 # mirror in un solo terminale (il container non ha gnome-terminal). La configurazione della scheda di rete si fa nella WSL/host,
 # non qui: il container con --network host usa le interfacce dell'host ma senza NET_ADMIN non puo' assegnarsi un IP.

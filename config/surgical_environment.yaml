@@ -164,7 +164,7 @@ motion_control:
   # ee_reference_pose:
   #   position_xyz_m: [0.45, 0.0, 0.45]
   #   quaternion_xyzw: [0.0, 1.0, 0.0, 0.0]
-  # Tempi del nodo ROS 2 surgical_executor (ros2/surgical_executor).
+  # Tempi di riferimento per l'esecuzione (storici; lo stadio robot usa i propri limiti in pipeline/real/fri_stream.py).
   timeouts:
     step_timeout_sec: 30.0      # esecuzione di una sequenza di waypoint
     bringup_wait_sec: 25.0      # attesa della piattaforma robotica

@@ -38,7 +38,6 @@ data/outputs/*
 # -----------------------------------------------------------------------------
 robot-visual-simulation-platform/
 ROS2_workspace/
-ROS2_workspace_real/
 archive/
 .claude/worktrees/
 
@@ -144,3 +143,6 @@ data/calibration/
 
 # File di esecuzione locali.
 /execution/
+
+# dati reali minimi dei test (immagini, profondita', percorso dei giunti): versionati
+!tests/fixtures/**

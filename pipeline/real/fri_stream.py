@@ -174,7 +174,7 @@ def _import_ros():
         from sensor_msgs.msg import JointState
         from lbr_fri_idl.msg import LBRJointPositionCommand, LBRState
     except ImportError as exc:
-        raise StageError(STAGE, f"ROS 2 / lbr_fri_idl not available ({exc}): `source scripts/medrob_env.sh` inside the container "
+        raise StageError(STAGE, f"ROS 2 / lbr_fri_idl not available ({exc}): `source scripts/robot_env.sh` inside the container "
                                 "(see docs/robot-reale-fri.md)") from exc
     return rclpy, Node, JointState, LBRJointPositionCommand, LBRState
 

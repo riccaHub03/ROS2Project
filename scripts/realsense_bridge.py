@@ -13,7 +13,6 @@ Cosi' `pipeline.real --source ros2` (preflight e cattura) acquisisce dal vivo se
 
   python3 scripts/realsense_bridge.py ros                              # nel container, con ROS 2 caricato
   bash scripts/rs_windows.sh scripts/realsense_bridge.py send          # in WSL: Python di Windows, vede la camera
-  bash scripts/rs_windows.sh scripts/realsense_bridge.py send --fake   # scena sintetica, senza camera
 
 L'ordine di avvio non conta: il mittente riprova finche' il ricevitore non c'e' e si ricollega se cade. I messaggi
 hanno l'istante di arrivo nel container (colore e profondita' arrivano insieme: scarto zero). Il ponte NON pubblica la
@@ -126,41 +125,9 @@ def open_camera(args):
     return header, grab, pipe.stop
 
 
-def open_fake(args):
-    """Scena sintetica senza camera: vassoio piano a 1,06 m con uno strumento piu' alto di 12 mm (come
-    scripts/fake_ros2_camera.py) e un quadratino che si muove, per vedere che le immagini sono dal vivo."""
-    import numpy as np
-
-    w, h, fps = parse_profile(args.color)
-    fx = 615.0 * w / 640.0
-    base_bgr = np.full((h, w, 3), (186, 182, 180), np.uint8)
-    depth_mm = np.full((h, w), 1060, np.uint16)
-    y0, y1, x0, x1 = h // 2 - h // 24, h // 2 + h // 24, w // 2 - w // 6, w // 2 + w // 6
-    base_bgr[y0:y1, x0:x1] = (84, 76, 70)
-    depth_mm[y0:y1, x0:x1] = 1048
-    header = {"proto": PROTOCOL, "width": w, "height": h, "fps": fps, "fx": fx, "fy": fx, "cx": w / 2, "cy": h / 2,
-              "coeffs": [0.0] * 5, "depth_scale": 0.001, "name": "Scena sintetica", "serial": "fake", "usb": "-",
-              "depth_profile": [w, h, fps]}
-    state = {"n": 0, "next": time.time()}
-
-    def grab():
-        # un fotogramma ogni 1/fps; se si e' rimasti indietro (ricevitore assente) si riparte da adesso,
-        # senza raffiche per recuperare i fotogrammi persi (come fa una camera vera)
-        now = time.time()
-        state["next"] = max(state["next"] + 1.0 / fps, now)
-        time.sleep(state["next"] - now)
-        n = state["n"] = state["n"] + 1
-        bgr = base_bgr.copy()
-        x = int((n * 4) % (w - 20))
-        bgr[10:30, x : x + 20] = (0, 0, 255)
-        return n, bgr, depth_mm
-
-    return header, grab, lambda: None
-
-
 # ------------------------------------------------------------------------------------------------ mittente (Windows)
 def run_send(args) -> int:
-    header, grab, close = (open_fake if args.fake else open_camera)(args)
+    header, grab, close = open_camera(args)
     print(f"{header['name']} {header['serial']} (USB {header['usb']}): colore {header['width']}x{header['height']}@"
           f"{header['fps']}, profondita' {'x'.join(map(str, header['depth_profile'][:2]))} allineata al colore.")
     print(f"Invio a {args.host}:{args.port}. Ctrl+C per fermare.")
@@ -303,7 +270,6 @@ def main() -> int:
     s.add_argument("--host", default="127.0.0.1", help="dove ascolta il ricevitore (da Windows: localhost)")
     s.add_argument("--port", type=int, default=PORT)
     s.add_argument("--color", default="640x480@15", help="profilo colore LxA@fps; la profondita' viene allineata a questo")
-    s.add_argument("--fake", action="store_true", help="scena sintetica senza camera, per provare la catena")
     s.add_argument("--stats-s", type=float, default=10.0, help="ogni quanti secondi stampare la frequenza")
     r = sub.add_parser("ros", help="nel container: riceve i fotogrammi e li pubblica come topic ROS 2")
     r.add_argument("--bind", default="0.0.0.0", help="indirizzo di ascolto (0.0.0.0: raggiungibile da Windows via localhost)")

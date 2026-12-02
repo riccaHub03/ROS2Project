@@ -184,10 +184,9 @@ class GraspGenTests(unittest.TestCase):
 
     def test_stage_cli_and_real_resume_use_backend(self):
         from pipeline.real.pipeline import main as real_main
-        from pipeline.sim.pipeline import main as sim_main
         self.report.stage = "real_deprojection"
         self.report.save(self.out / "real_deprojection.json")
-        for main in (sim_main, real_main):
+        for main in (real_main,):
             with self.subTest(main=main), FakeGPU() as server:
                 rc = main(["--from-stage", "grasp", "--out-dir", str(self.out),
                            "--grasp-backend", "graspgen", "--graspgen-port", str(server.port),
@@ -309,46 +308,18 @@ class GraspGenTests(unittest.TestCase):
         self.assertEqual(result.data["input_pointcloud"]["total_points"], len(self.points))
 
     def test_launcher_flags_defaults_and_forwarding(self):
-        from pipeline.sim.pipeline import build_parser as sim_parser, build_steps as sim_steps
         from pipeline.real.pipeline import build_parser as real_parser, build_steps as real_steps
-        for parser in (sim_parser, real_parser):
-            self.assertEqual(parser().parse_args([]).grasp_backend, "pca" if parser == sim_parser else "graspgen")
+        for parser in (real_parser,):
+            self.assertEqual(parser().parse_args([]).grasp_backend, "graspgen")
             args = parser().parse_args(["--grasp-backend", "graspgen", "--graspgen-host", "gpu.example",
                                         "--graspgen-port", "5558", "--graspgen-timeout-ms", "80"])
-            steps = sim_steps(args, "scissors", "single") if parser == sim_parser else real_steps(args)
+            steps = real_steps(args)
             with patch("pipeline.grasp.run") as run, \
                     patch("pipeline.real.robot_profile.run", return_value=StageReport(
                         "real_robot_profile", data={"robot_description": {"model": "iiwa7_r800"}})):
                 steps[-1].run()
                 self.assertEqual(run.call_args.kwargs["backend"], "graspgen")
                 self.assertEqual(run.call_args.kwargs["graspgen_port"], 5558)
-
-    def test_complete_headless_pipeline_and_motion_block(self):
-        import trimesh
-        mesh = self.out / "instrument.stl"
-        trimesh.creation.box([0.14, 0.012, 0.004]).export(mesh)
-        cfg = yaml.safe_load((ROOT / "config/surgical_environment.yaml").read_text())
-        cfg["surgical_instrument"]["stl_path"] = str(mesh)
-        cfg["environment"]["kuka_base"].update(self.base.to_dict())
-        config = self.out / "environment.yaml"
-        config.write_text(yaml.safe_dump(cfg))
-        for no_motion in (True, False):
-            out = self.out / ("visualize" if no_motion else "blocked")
-            with self.subTest(no_motion=no_motion), FakeGPU() as server:
-                args = [sys.executable, "run_pipeline_sim.py", "--headless", "--vision", "ground-truth",
-                        "--tool", "Scalpel", "--config", str(config), "--out-dir", str(out),
-                        "--grasp-backend", "graspgen", "--graspgen-port", str(server.port),
-                        "--graspgen-timeout-ms", "1000"]
-                if no_motion:
-                    args.append("--no-motion")
-                env = dict(os.environ, PIPELINE_ROOT=str(self.out))
-                result = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, timeout=40)
-                self.assertEqual(result.returncode, 0 if no_motion else 1, result.stdout + result.stderr)
-            manifest = StageReport.load(out / "graphical_run.json", require_completed=False)
-            self.assertEqual(manifest.data["state"], "GRASP_VISUALIZED" if no_motion else "FAILED")
-            self.assertFalse(manifest.data["physical_grasp_validated"])
-            self.assertFalse((out / "sim_robot_motion.json").exists())
-            self.assertEqual(StageReport.load(out / "grasp_graspgen.json").data["grasp_backend"], "graspgen")
 
     def test_official_source_and_cpu_import_without_torch(self):
         code = ROOT / "third_party/GraspGen"

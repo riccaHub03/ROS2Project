@@ -193,6 +193,26 @@ def deterministic_plan(instruction: str) -> Dict[str, str]:
             "source_tray": source, "destination_tray": destination}
 
 
+def validate_task(task, config, expected_instrument=None):
+    """Strict LLM mode: the answer must be a complete, consistent pick-and-place task (no silent normalization)."""
+    if not isinstance(task, dict):
+        raise StageError(STAGE, "LLM response must be a JSON object")
+    keys = ("action", "target_instrument", "target_keyword", "source_tray", "destination_tray")
+    if any(not isinstance(task.get(k), str) or not task[k].strip() for k in keys):
+        raise StageError(STAGE, "LLM response requires nonempty strings: " + ", ".join(keys))
+    if task["action"] != "pick_and_place":
+        raise StageError(STAGE, "only action=pick_and_place is supported")
+    trays = config["environment"]["trays"]
+    if any(task[k] not in trays for k in ("source_tray", "destination_tray")):
+        raise StageError(STAGE, "LLM selected an unknown tray; automatic normalization disabled")
+    if task["source_tray"] == task["destination_tray"]:
+        raise StageError(STAGE, "Source and destination must differ")
+    if expected_instrument and task["target_instrument"].strip().casefold() != expected_instrument.casefold():
+        raise StageError(STAGE, f"Scene contains {expected_instrument!r}, but LLM selected {task['target_instrument']!r}")
+    if task["target_keyword"].strip().casefold() != extract_keyword(task["target_instrument"]):
+        raise StageError(STAGE, "LLM keyword does not match the selected instrument")
+
+
 # --------------------------------------------------------------------------- stage
 def run(instruction: str = DEFAULT_INSTRUCTION, *, tool_hint: Optional[str] = None,
         ollama_url: Optional[str] = None, model: str = DEFAULT_MODEL, offline: bool = False,
@@ -223,7 +243,6 @@ def run(instruction: str = DEFAULT_INSTRUCTION, *, tool_hint: Optional[str] = No
         if require_llm and (parsed is None or not url):
             raise StageError(STAGE, "Ollama unavailable or invalid response; deterministic fallback disabled")
         if require_llm:
-            from pipeline.system.contracts import validate_task
             validate_task(parsed, load_environment_config(config_path), expected_instrument)
         if parsed is None:
             log.warning("deterministic parser in use (%s)", "offline requested" if offline else "no Ollama server reachable")

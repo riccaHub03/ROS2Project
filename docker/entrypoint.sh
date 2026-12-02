@@ -7,6 +7,6 @@ export PYTHONPATH="/workspace${PYTHONPATH:+:$PYTHONPATH}"
 if [ -f /workspace/ROS2_workspace/install/setup.bash ]; then
     source /workspace/ROS2_workspace/install/setup.bash
 else
-    echo "[entrypoint] ROS2_workspace non compilato (scripts/ros2_build.sh): salto il source" >&2
+    echo "[entrypoint] ROS2_workspace non compilato (bash scripts/ros2_setup.sh): salto il source" >&2
 fi
 exec "$@"

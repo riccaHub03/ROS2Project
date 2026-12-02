@@ -49,20 +49,8 @@ export MPLCONFIGDIR="$PWD/.cache/matplotlib"
 I test usano server **simulati**, su porte effimere di `127.0.0.1`, e il client
 ufficiale vero. Non caricano checkpoint. Un sandbox che proibisce i socket
 locali deve consentire il loopback per eseguirli; non serve una GPU.
-`tests/test_graspgen.py` comprende anche la pipeline PyBullet completa headless
-con base traslata e ruotata e verifica sia la visualizzazione sia il blocco del
-movimento. I test preesistenti del controller interattivo restano nella suite.
-
-Per generare una nuvola dei nostri strumenti senza SAM3/Ollama:
-
-```bash
-.venv/bin/python run_pipeline_sim.py --tool Scissors --offline --vision ground-truth \
-  --stop-after deproject --out-dir data/outputs/scissors_cloud
-```
-
-Richiede gli STL e il catalogo già previsti dal progetto, oppure `--config`
-con `surgical_instrument.stl_path` valido. L'output è in metri nella base robot.
-Il controller manuale rimane disponibile con `bash scripts/run_interactive.sh`.
+La pipeline simulata è stata rimossa: la nuvola per GraspGen viene sempre dalla
+camera (o da una registrazione) con `run_pipeline_real.py --stop-after deproject`.
 
 ## Ricreare ROS2Project sul PC
 
@@ -274,26 +262,16 @@ servono `--frame camera --T-base-from-cloud extrinsic.json` (matrice 4x4).
 Per una base non coincidente col mondo passare `--base-pose base.json` nel
 formato `RobotBaseFrame.to_dict()`. I frame sconosciuti vengono rifiutati.
 
-### 4. Pipeline completa, inizialmente visuale e senza movimento
+### 4. Pipeline reale fino a GraspGen, senza movimento
 
 ```bash
-# Catena simulata senza finestra, senza SAM3/Ollama, poi overview PNG:
-python run_pipeline_sim.py --tool Scissors --offline --vision ground-truth \
-  --grasp-backend graspgen --out-dir data/outputs/full_graspgen
-# Scena KUKA/Robotiq candidate, robot fermo:
-python run_pipeline_sim.py --gui --vision ground-truth --tool Scissors \
-  --grasp-backend graspgen --no-motion --out-dir data/outputs/gui_graspgen
-# Stessa interfaccia tramite lo script Mac (anche con server remoto):
-bash scripts/run_sim_gui.sh --vision ground-truth --grasp-backend graspgen --no-motion
-# Quando SAM3 e Ollama sono pronti:
-python run_pipeline_sim.py --gui --vision sam3 --tool Scissors \
-  --grasp-backend graspgen --no-motion --out-dir data/outputs/sam3_graspgen
-# Pipeline da immagine reale: termina con inferenza/report, non muove hardware.
-python run_pipeline_real.py --image data/inputs/surgical_scene.jpg \
-  --grasp-backend graspgen --out-dir data/outputs/real_graspgen
+python3 run_pipeline_real.py --source ros2 --grasp-backend graspgen --stop-after grasp --out-dir data/outputs/real_graspgen
+# da una registrazione RealSense:
+python3 run_pipeline_real.py --source clip --clip-dir data/recordings/clip/clip --frame-index 300 --depth-scale 0.001 \
+  --grasp-backend graspgen --stop-after grasp --out-dir data/outputs/clip_graspgen
 ```
 
-Per riusare stadi esistenti della pipeline sim/reale usare `--from-stage grasp`
+Per riusare stadi esistenti della pipeline reale usare `--from-stage grasp`
 e lo stesso `--out-dir`. Tutti gli avvii accettano `--graspgen-config`,
 `--graspgen-host`, `--graspgen-port`, `--graspgen-timeout-ms`. Omettere
 `--grasp-backend` mantiene PCA nella pipeline simulata; nella pipeline reale il default è GraspGen.
