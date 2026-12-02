@@ -299,6 +299,8 @@ La pipeline reale non dispone di un esecutore fisico validato e non abilita il m
 
 ---
 
+**Robot reale (KUKA iiwa via FRI):** il kit `third_party/medrob_iiwa_kit` è integrato; rete (Ethernet/USB-Ethernet in WSL2), installazione nel Docker, avvio del driver e stadio `robot` (`--execute-robot`) sono in [docs/robot-reale-fri.md](docs/robot-reale-fri.md).
+
 ## Riferimento dei comandi
 
 Questa sezione elenca tutto: opzioni, file letti e file scritti. Ogni comando ha `--help` con l'elenco completo

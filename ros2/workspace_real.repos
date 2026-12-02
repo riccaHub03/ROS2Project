@@ -1,0 +1,16 @@
+# lbr-stack per il robot REALE (controller KUKA con FRI 1.16), separato da ros2/workspace.repos che resta per la simulazione (FRI 1.15).
+#   bash scripts/medrob_setup.sh        # importa questi repository in ROS2_workspace_real/src, li compila e compila il kit
+# Stesse revisioni del laptop del laboratorio (vedi third_party/medrob_iiwa_kit/scripts/install.sh).
+repositories:
+  fri:
+    type: git
+    url: https://github.com/lbr-stack/fri.git
+    version: 1995140f591e0e8be6010c28b896f1c72ac9e18c      # ramo fri-1.16
+  lbr_fri_idl:
+    type: git
+    url: https://github.com/lbr-stack/lbr_fri_idl.git
+    version: e422bff2b3d70ec47853145b35645980df623a60      # ramo fri-1
+  lbr_fri_ros2_stack:
+    type: git
+    url: https://github.com/lbr-stack/lbr_fri_ros2_stack.git
+    version: humble-v2.2.3

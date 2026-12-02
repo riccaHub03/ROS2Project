@@ -38,6 +38,7 @@ data/outputs/*
 # -----------------------------------------------------------------------------
 robot-visual-simulation-platform/
 ROS2_workspace/
+ROS2_workspace_real/
 archive/
 .claude/worktrees/
 

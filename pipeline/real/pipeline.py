@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from pathlib import Path
 from typing import List, Optional
 
 from pipeline import grasp, plan
@@ -16,9 +17,9 @@ from pipeline.common.cli import setup_logging
 from pipeline.common.report import StageError, StageReport
 from pipeline.common.vision import REAL_MIN_CONFIDENCE, SAM3_MODEL_ID, Sam3Segmenter
 from pipeline.orchestrate import Step, execute
-from pipeline.real import calibration, capture, deproject, refine, segment
+from pipeline.real import calibration, capture, deproject, fri_stream, refine, segment
 
-STAGES = ["plan", "capture", "segment", "refine", "deproject", "grasp", "simulate", "video"]
+STAGES = ["plan", "capture", "segment", "refine", "deproject", "grasp", "simulate", "robot", "video"]
 log = logging.getLogger("pipeline.real")
 
 
@@ -73,12 +74,31 @@ def build_parser() -> argparse.ArgumentParser:
                         help="after clip simulation, render prompts, SAM 3/refine, all GraspGen proposals and motion; implies --sim-video")
     parser.add_argument("--sim-grasp-attempts", type=int, default=3,
                         help="maximum independent GraspGen batches if candidates are rejected (default 3)")
+    robot = parser.add_argument_group("real KUKA iiwa (stage robot; needs --simulate-deposit and the driver, see docs/robot-reale-fri.md)")
+    robot.add_argument("--execute-robot", action="store_true",
+                       help="after the PyBullet simulation, stream its validated joint path to the REAL robot through lbr-stack "
+                            "(FRI). Asks you to type MOVE at the terminal; there is no --yes")
+    robot.add_argument("--robot-dry-run", action="store_true", help="with --execute-robot: show the plan and the checks, move nothing")
+    robot.add_argument("--robot-vmax", type=float, default=fri_stream.VMAX_DEFAULT,
+                       help="max joint speed [rad/s], at most %s (default %%(default)s)" % fri_stream.VMAX_CEILING)
+    robot.add_argument("--robot-aut", action="store_true", help="allow motion in AUT (no enabling switch): typed OK + 3 s countdown")
     parser.add_argument("--from-stage", choices=STAGES, default=None)
     parser.add_argument("--stop-after", choices=STAGES, default=None)
     parser.add_argument("-v", "--verbose", action="store_true")
     grasp.add_backend_arguments(parser)
     parser.set_defaults(grasp_backend="graspgen")
     return parser
+
+
+def simulated_joint_path(out) -> Path:
+    """The joint path the PyBullet simulation validated, for the batch of GraspGen candidates it finally used."""
+    preview = StageReport.load(out / "real_simulation_preview.json", expect_stage="real_simulation_preview")
+    batch = int(preview.data.get("selected_batch") or 1)
+    run_dir = out if batch == 1 else out / "simulation_attempts" / f"attempt_{batch:02d}"
+    path = run_dir / "simulation" / "graspgen_sim_joint_path.npz"
+    if not path.is_file():
+        raise StageError("robot", f"the validated joint path is missing: {path} (run the simulate stage first)")
+    return path
 
 
 def build_steps(args: argparse.Namespace) -> List[Step]:
@@ -127,6 +147,10 @@ def build_steps(args: argparse.Namespace) -> List[Step]:
             out_dir=str(out), clip_dir=args.clip_dir, source=args.source, config_path=args.config,
             omit_return=args.sim_omit_return, video=args.sim_video, max_attempts=args.sim_grasp_attempts,
             grasp_kwargs=grasp.backend_kwargs(args))))
+    if args.execute_robot:
+        steps.append(Step("robot", lambda: fri_stream.run(
+            path=str(simulated_joint_path(out)), vmax=args.robot_vmax, dry_run=args.robot_dry_run, aut=args.robot_aut,
+            out_dir=str(out))))
     if args.evidence_video:
         from pipeline.real import evidence_video
         steps.append(Step("video", lambda: evidence_video.run(out_dir=str(out))))
@@ -155,6 +179,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 raise StageError("pipeline", "--simulate-deposit requires --source clip or --source ros2")
             if args.source == "clip" and args.config:
                 raise StageError("pipeline", "clip preview currently requires the default cell configuration")
+        if args.execute_robot and not args.simulate_deposit:
+            raise StageError("pipeline", "--execute-robot streams the path validated by the simulation: add --simulate-deposit")
+        if (args.from_stage == "robot" or args.stop_after == "robot") and not args.execute_robot:
+            raise StageError("pipeline", "the robot stage requires --execute-robot")
         if args.simulate_deposit and args.grasp_backend != "graspgen":
             raise StageError("pipeline", "--simulate-deposit requires --grasp-backend graspgen")
         if args.simulate_deposit and not 1 <= args.sim_grasp_attempts <= 10:
@@ -171,7 +199,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if expected_calibration is not None and args.from_stage not in (None, "plan", "capture"):
             output = paths.output_dir(args.out_dir)
             report_names = [paths.REAL_CAPTURE]
-            if args.from_stage in ("grasp", "simulate", "video"):
+            if args.from_stage in ("grasp", "simulate", "robot", "video"):
                 report_names.append(paths.REAL_DEPROJECTION)
             for name in report_names:
                 if StageReport.load(output / name).data.get("calibration") != expected_calibration:

@@ -26,7 +26,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-humble-ros2-controllers \
     ros-humble-realsense2-camera \
     python3-pyqt5 \
+    iproute2 \
+    iputils-ping \
+    usbutils \
+    tmux \
+    ros-humble-joint-state-publisher \
+    ros-humble-joint-state-publisher-gui \
+    ros-humble-moveit-servo \
     && rm -rf /var/lib/apt/lists/*
+# Robot reale (third_party/medrob_iiwa_kit, scripts/medrob_setup.sh): iproute2 (ip, ss) e iputils-ping servono agli script di rete del
+# kit e a diagnosticare la porta FRI (UDP 30200); usbutils (lsusb) a vedere l'adattatore USB-Ethernet; tmux apre driver, finestra e
+# mirror in un solo terminale (il container non ha gnome-terminal). La configurazione della scheda di rete si fa nella WSL/host,
+# non qui: il container con --network host usa le interfacce dell'host ma senza NET_ADMIN non puo' assegnarsi un IP.
+# joint-state-publisher(-gui) e moveit-servo sono le dipendenze che `rosdep install` ha aggiunto compilando lbr_bringup (FRI 1.16).
 # ros-humble-realsense2-camera porta anche ros-humble-librealsense2 (a novembre 2026: 2.59.2, come l'SDK Windows e il
 # pyrealsense2 fissato sotto; se apt installa una versione diversa, allineare pyrealsense2): pubblica i topic
 # della RealSense dal vivo oppure riproduce una registrazione .db3 (parametro rosbag_filename).
