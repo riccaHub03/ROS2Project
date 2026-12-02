@@ -1,0 +1,3 @@
+{"name": "Square XY 40 mm", "type": "cartesian_waypoints", "repeat": 2,
+ "offsets_mm": [[20, 20, 0], [20, -20, 0], [-20, -20, 0], [-20, 20, 0], [20, 20, 0]],
+ "description": "TCP traces a 40 mm square in the horizontal plane around the start, twice, then back to the start."}

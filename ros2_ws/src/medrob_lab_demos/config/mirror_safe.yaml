@@ -1,0 +1,23 @@
+# Conservative limits for the first runs on the real iiwa 7 (T1 mode, students behind the line).
+sim_to_real_mirror:
+  ros__parameters:
+    mode: absolute            # absolute: arm only after [a] aligned the twin; relative: copy increments only
+    rate_hz: 100.0            # = lbr-stack controller_manager update_rate (FRI send period 10 ms)
+    lowpass_tau: 0.2          # s
+    track_gain: 10.0          # 1/s
+    max_vel: 0.25             # rad/s per joint (about 14 deg/s; the robot allows 98-180 deg/s)
+    max_acc: 0.5              # rad/s^2
+    box: 0.35                 # rad, at most about 20 deg away from the pose where you armed
+    limit_margin_deg: 5.0     # stay 5 deg inside the robot's own joint limits
+    stale_input_s: 0.2        # sim silent this long -> decelerate and hold
+    max_track_err: 0.1        # rad, command vs measured above this -> disarm
+    align_tol: 0.05           # rad, twin must match the robot this closely before arming
+    max_tcp_speed: 0.2        # m/s, elbow, wrist and flange (T1 mode stops the robot above 0.25 m/s)
+    tool_length: 0.0          # m beyond the flange (set it when a gripper is mounted)
+    robot_stale_s: 0.2
+    sim_joint_states_topic: /lbr/joint_states        # in the sim domain (PyBullet workbench, domain 87)
+    sim_joint_goal_topic: /lbr_tutorial/joint_goal
+    robot_joint_states_topic: /lbr/joint_states      # in the robot domain (lbr-stack)
+    robot_state_topic: /lbr/state                    # FRI state, hardware only
+    command_topic: /lbr/command/joint_position
+    log_path: ""                                     # e.g. /tmp/mirror_log.csv to record every tick

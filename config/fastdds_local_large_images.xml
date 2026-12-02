@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Fast DDS profile for camera images on one laptop (P6 lab session, 2026-11-18).
+     Default shared-memory segments (512 KB) are smaller than one camera frame, so frames fell back to UDP, where
+     best-effort readers (e.g. sam3_ros) lose whole frames. Here: 16 MB shared memory for local traffic, and UDP
+     limited to the loopback interface (same effect as ROS_LOCALHOST_ONLY=1, which must stay 0 with this file
+     because it would replace these transports). Use: export FASTRTPS_DEFAULT_PROFILES_FILE=<this file> -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>shm_large</transport_id>
+      <type>SHM</type>
+      <segment_size>16777216</segment_size>
+      <maxMessageSize>16777216</maxMessageSize>
+    </transport_descriptor>
+    <transport_descriptor>
+      <transport_id>udp_loopback</transport_id>
+      <type>UDPv4</type>
+      <interfaceWhiteList>
+        <address>127.0.0.1</address>
+      </interfaceWhiteList>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="p6_local_participant" is_default_profile="true">
+    <rtps>
+      <userTransports>
+        <transport_id>shm_large</transport_id>
+        <transport_id>udp_loopback</transport_id>
+      </userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>

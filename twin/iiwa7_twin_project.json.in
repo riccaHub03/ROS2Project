@@ -1,0 +1,11 @@
+{
+  "robot_urdf": "@KIT@/twin/iiwa7_lbr_stack.urdf",
+  "flange_link": "iiwa7_link_ee",
+  "tool": "none",
+  "mesh_scale": [1, 1, 1],
+  "mount_xyz": [0, 0, 0],
+  "mount_rpy": [0, 0, 0],
+  "tcp_xyz": [0, 0, 0],
+  "tcp_rpy": [0, 0, 0],
+  "initial_positions": [0.0, 0.4363323, 0.0, 1.5707963, 0.0, 0.0, 0.0]
+}
