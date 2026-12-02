@@ -32,10 +32,12 @@ for name, repo in yaml.safe_load(open(sys.argv[1]))["repositories"].items():
     print(name, repo["url"], repo["version"])
 PY
   dest="$WS/src/$name"
+  # safe.directory: nel container git gira come root, ma i repository clonati dalla WSL sono dell'utente (dubious ownership)
+  g() { git -c "safe.directory=$dest" -c advice.detachedHead=false -C "$dest" "$@"; }
   [ -d "$dest/.git" ] || git -C / clone --quiet "$url" "$dest"
-  git -C "$dest" fetch --quiet --tags origin
-  git -C "$dest" -c advice.detachedHead=false checkout --quiet "$version"
-  echo "  $name at $(git -C "$dest" describe --tags --always)"
+  g fetch --quiet --tags origin
+  g checkout --quiet "$version"
+  echo "  $name at $(g describe --tags --always)"
 done
 SYS_CFG="$WS/src/lbr_fri_ros2_stack/lbr_description/ros2_control/lbr_system_config.yaml"
 # Il file nel tag dichiara FRI 1.15: il controller del laboratorio e' 1.16 (stessa modifica di third_party/medrob_iiwa_kit/scripts/install.sh)
