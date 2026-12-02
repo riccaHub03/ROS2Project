@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>medrob_lab_demos</name>
+  <version>0.1.0</version>
+  <description>Control the KUKA LBR iiwa 7 over lbr-stack (FRI 1.16): a filtered PyBullet-to-iiwa mirror with joint, Cartesian and program tabs, and large-range Cartesian jogging with lbr-stack's twist controller.</description>
+  <maintainer email="noreply@example.com">P6 teaching staff</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>lbr_fri_idl</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-pyqt5</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

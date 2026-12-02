@@ -1,0 +1,2 @@
+{"name": "Line Y ±30 mm, 3 cycles", "type": "cartesian_line", "axis": "y", "amplitude_mm": 30, "cycles": 3,
+ "description": "TCP back and forth along the robot base y axis, orientation fixed, 0.04 m/s, then back to the start."}

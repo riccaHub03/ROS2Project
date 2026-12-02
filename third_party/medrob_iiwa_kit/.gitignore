@@ -1,0 +1,15 @@
+# created by scripts/install.sh
+lbr_stack/
+build/
+install/
+log/
+# written by scripts/configure_assets.py from the *.in templates (paths of this computer)
+twin/iiwa7_lbr_stack.urdf
+twin/iiwa7_twin_project.json
+config/iiwa7_mock_with_fri_state.urdf
+# test results and program logs
+results/
+logs/
+__pycache__/
+*.pyc
+.pytest_cache/

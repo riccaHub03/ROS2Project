@@ -1,0 +1,4 @@
+{"name": "Joint wave A1, A4, A6", "type": "joint_sequence", "repeat": 1,
+ "offsets_deg": [[8, 0, 0, 0, 0, 0, 0], [-8, 0, 0, 0, 0, 0, 0], [0, 0, 0, 6, 0, 0, 0], [0, 0, 0, -6, 0, 0, 0],
+                 [0, 0, 0, 0, 0, 10, 0], [0, 0, 0, 0, 0, -10, 0]],
+ "description": "One joint at a time: A1 ±8°, A4 ±6°, A6 ±10°, then back to the start (each goal about 4 s)."}
