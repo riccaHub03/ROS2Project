@@ -423,14 +423,20 @@ def check_services(args) -> List[Check]:
         checks.append(Check(OK if has else FAIL, "Ollama: modello", f"{reached[0]}: " + (f"{args.llm_model} presente" if has else
                             f"{args.llm_model} assente; modelli: {reached[1]}"), "" if has else f"ollama pull {args.llm_model}"))
     # --- SAM 3
-    try:
-        from huggingface_hub import try_to_load_from_cache
-        from pipeline.common.vision import SAM3_MODEL_ID
-        cached = isinstance(try_to_load_from_cache(SAM3_MODEL_ID, "config.json"), str)
-        checks.append(Check(OK if cached else FAIL, "SAM 3: pesi", f"{SAM3_MODEL_ID} " + ("in cache" if cached else "non scaricato"),
-                            "" if cached else "python3 scripts/download_sam3.py (serve l'accesso Hugging Face)"))
-    except ImportError:
-        checks.append(Check(WARN, "SAM 3: pesi", "huggingface_hub non installato", ""))
+    # scripts/download_sam3.py scrive in data/external/sam3-prepared (da passare con --sam3-model), non nella cache HF
+    local = root / "data/external/sam3-prepared"
+    if (local / "config.json").is_file() and any(local.glob("*.safetensors")):
+        checks.append(Check(OK, "SAM 3: pesi", f"cartella locale {local.relative_to(root)} (usare --sam3-model {local.relative_to(root)})"))
+    else:
+        try:
+            from huggingface_hub import try_to_load_from_cache
+            from pipeline.common.vision import SAM3_MODEL_ID
+            cached = isinstance(try_to_load_from_cache(SAM3_MODEL_ID, "config.json"), str)
+            checks.append(Check(OK if cached else FAIL, "SAM 3: pesi", f"{SAM3_MODEL_ID} " + ("in cache" if cached else
+                                "non scaricato (ne' in cache HF ne' in data/external/sam3-prepared)"),
+                                "" if cached else "python3 scripts/download_sam3.py (serve l'accesso Hugging Face)"))
+        except ImportError:
+            checks.append(Check(WARN, "SAM 3: pesi", "huggingface_hub non installato", ""))
     # --- GraspGen
     try:
         from pipeline.graspgen.config import load_config

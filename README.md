@@ -44,6 +44,15 @@ pipeline devono stare nello stesso dominio).
 
 ## 3. Controlli prima di ogni sessione ("ping" dell'attrezzatura)
 
+Prima i **collegamenti fisici**, senza ROS, nella WSL o sull'host del laboratorio: cavi, USB della camera, IP e cavo del robot, rete
+WSL, firewall, ping. Con `fri-listen` (driver spento) si vede se i pacchetti FRI del controller arrivano davvero al PC.
+
+```bash
+python3 scripts/check_connections.py            # oppure: camera [--probe] | robot | fri-listen
+```
+
+Poi, nel container:
+
 ```bash
 bash scripts/check_services.sh       # Ollama + modello, SAM 3, server GraspGen, URDF, workspace con FRI 1.16
 bash scripts/check_calibration.sh    # YAML di calibrazione presenti, completi, di buona qualità e coerenti
@@ -144,6 +153,7 @@ Non versionati: `ROS2_workspace/` (compilato), `data/external/` (URDF, pesi), `d
 
 ## Documentazione
 
+**[Guida del laboratorio: file, comandi, varianti e scelte, per sezione](docs/guida/README.md)** ·
 [robot reale e FRI](docs/robot-reale-fri.md) · [RealSense](docs/realsense.md) · [revisione LLM](docs/segmentation-llm.md) ·
 [GraspGen](docs/graspgen.md) · [validazione del moto](docs/graspgen-sim-motion.md) · [modello del robot](docs/robot-model.md) ·
 [prova sulla clip](docs/pipeline-real-clip-refine-video-20261130.md) · [presentazione](docs/presentazione_pipeline_reale.md)
