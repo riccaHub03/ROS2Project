@@ -1,0 +1,40 @@
+{
+  "note": "Calibrazione mano-occhio della cella del laboratorio del 2026-12-03 (D456 fissa sopra il tavolo, scacchiera 5x7 sulla flangia, robot in AUT), nel formato di handeye.json di third_party/iiwa_d456_calibration. Valori trascritti da third_party/iiwa_d456_calibration/TUTORIAL.md, sezioni 7 e 12 (matrici a 6 decimali): il file originale config/handeye_current.json del laboratorio non e' nel repository. Valida solo finche' la camera resta dov'era il 2026-12-03. Convertire con: python3 scripts/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json",
+  "transcribed_from": "third_party/iiwa_d456_calibration/TUTORIAL.md (upstream jackysqing-max/iiwa-d456-calibration @ 0e15a65)",
+  "created": "2026-12-03 14:23:09",
+  "verdict": "GOOD",
+  "intrinsics": "factory camera_info",
+  "K": [[646.1531, 0.0, 646.2775], [0.0, 645.3404, 378.8295], [0.0, 0.0, 1.0]],
+  "D": [-0.054496, 0.0626, -0.000462, 0.000229, -0.019608],
+  "board": {"squares_x": 5, "squares_y": 7, "square_m": 0.02145, "marker_m": 0.0, "dictionary": "none", "kind": "chessboard"},
+  "base_frame": "lbr_link_0",
+  "camera_frame": "camera_color_optical_frame",
+  "T_base_color_optical": {
+    "matrix": [
+      [0.001912, -0.963855, 0.266421, 0.052553],
+      [-0.999943, 0.000967, 0.010675, 0.515555],
+      [-0.010547, -0.266426, -0.963798, 0.689491],
+      [0.0, 0.0, 0.0, 1.0]
+    ]
+  },
+  "T_base_camera_link": {
+    "xyz_m": [0.052516, 0.574671, 0.689643],
+    "quat_xyzw": [0.00244147, 0.60708149, 0.00258334, 0.79463163]
+  },
+  "metrics": {
+    "samples_used": 17,
+    "samples_total": 18,
+    "rms_px": 0.29,
+    "camera_position_sigma_mm": [0.14, 0.17, 0.12],
+    "flange_rotation_span_deg": 47,
+    "leave_one_out": {"board_centre_mm_median": 0.46, "board_centre_mm_max": 1.2},
+    "depth_on_board": {"bias_mm_median": 4.4, "distance_m_range": [0.39, 0.5]}
+  },
+  "verify": {
+    "verdict": "GOOD",
+    "poses": 5,
+    "median_centre_mm": 0.5,
+    "max_centre_mm": 1.82,
+    "note": "5 pose nuove (una sesta non rilevata) piu' la posa di partenza; live check 0.33 px, 0.7 mm"
+  }
+}

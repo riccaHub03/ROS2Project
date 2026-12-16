@@ -76,16 +76,15 @@ Ognuno stampa OK / WARN / FAIL con il comando per rimediare, scrive `data/output
    (10 ms, `192.168.10.11`, `POSITION_CONTROL`, `POSITION`), in **T1** con consenso e Start premuti. `bash scripts/check_robot.sh`.
    Prova di movimento minima del laboratorio: `python3 third_party/medrob_iiwa_kit/examples/move_demo.py --dry-run`, poi `--scale 0.3`.
 2. **Camera**: `ros2 launch realsense2_camera rs_launch.py align_depth.enable:=true` (o il ponte da Windows). `bash scripts/check_camera.sh`.
-3. **Calibrazione** (quando la camera è stata spostata):
+3. **Calibrazione**: si usa quella del laboratorio (toolkit in `third_party/iiwa_d456_calibration`, procedura ufficiale). Quella
+   in uso è del 3/12/2026 e vale finché la camera non viene spostata:
    ```bash
-   python3 scripts/calibrate_camera.py --realsense --pattern 9x6 --square-mm 25        # -> data/calibration/camera_intrinsics.yaml
-   python3 scripts/calibrate_hand_eye.py collect --pattern 9x6 --square-mm 25 --output data/calibration/pose.jsonl
-   python3 scripts/calibrate_hand_eye.py collect --pattern 9x6 --square-mm 25 --output data/calibration/pose_verifica.jsonl
-   python3 scripts/calibrate_hand_eye.py solve --samples data/calibration/pose.jsonl \
-           --verify-samples data/calibration/pose_verifica.jsonl          # -> data/calibration/handeye_result.yaml
+   python3 scripts/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json   # -> data/calibration/*.yaml
    bash scripts/check_calibration.sh
    ```
-   (scacchiera avvitata alla flangia; misure della tua scacchiera; il `solve` stampa il comando per pubblicare la TF base→camera.)
+   Il convertitore stampa il comando della TF base→camera da lasciare acceso. Per ricalibrare (camera spostata): gli script del
+   toolkit (scacchiera 5×7 da **21,45 mm** sulla flangia; sul portatile del laboratorio anche la procedura guidata
+   `handeye_oneclick.sh`), poi di nuovo `import_lab_calibration.py` sul suo `handeye.json` + `verify.json`. Dettagli: [guida, camera](docs/guida/02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla).
 4. **Pipeline** (prima senza movimento, poi con):
    ```bash
    python3 run_pipeline_real.py --source ros2 --llm-model qwen3.5:9b --require-llm \
@@ -149,6 +148,7 @@ config/                        scena (surgical_environment.yaml), robot.yaml, gr
 scripts/                       setup ROS 2, ambiente robot, controlli check_*.sh, calibrazione, RealSense, Ollama, GraspGen
 ros2/workspace.repos           lbr-stack FRI 1.16 (unico workspace ROS 2)
 third_party/medrob_iiwa_kit/   kit del laboratorio (driver, mirror, move_demo) — subtree, non modificato
+third_party/iiwa_d456_calibration/  calibrazione camera/mano-occhio del laboratorio — subtree, non modificato
 third_party/GraspGen/          modello GraspGen ufficiale (submodule, gira sul PC con CUDA)
 tests/, tests/fixtures/        test e dati reali minimi
 docker/                        immagine del progetto, immagine GPU di GraspGen

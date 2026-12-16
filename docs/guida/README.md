@@ -46,7 +46,7 @@ fine la pipeline.
 | 3 | container | driver: `ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7` (o `bash scripts/robot_tmux.sh`) | [4](04-kuka.md) |
 | 4 | smartPAD | LBRServer: 10 ms, 192.168.10.11, POSITION_CONTROL, POSITION; **T1**: consenso + Start tenuti; **AUT**: Start | [4](04-kuka.md#modalità-t1-t2-aut) |
 | 5 | WSL + container | camera: `python3 scripts/realsense_bridge.py ros` (container) e `bash scripts/rs_windows.sh scripts/realsense_bridge.py send` (WSL); su Ubuntu `ros2 launch realsense2_camera rs_launch.py align_depth.enable:=true` | [2](02-camera-realsense.md) |
-| 6 | container | TF della calibrazione: il `publish_tf_command` scritto in `data/calibration/handeye_result.yaml`, terminale dedicato | [2](02-camera-realsense.md) |
+| 6 | container | TF della calibrazione, terminale dedicato: `publish_tf_command` di `data/calibration/handeye_result.yaml` con `realsense2_camera`, `publish_tf_command_optical` col ponte (file creati da `scripts/import_lab_calibration.py`) | [2](02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla) |
 | 7 | container | `bash scripts/check_all.sh --llm-model qwen3.5:4b` (servizi, calibrazione, robot, camera) | tutte |
 | 8 | container | la pipeline (sotto) | tutte |
 
@@ -108,7 +108,9 @@ Tabella completa per ogni programma: [4. KUKA](04-kuka.md#modalità-t1-t2-aut).
 | `scripts/realsense_bridge.py` | 2 | ponte dal vivo Windows → container |
 | `scripts/realsense_record.py`, `scripts/bag_export.py` | 2 | registrazioni `.db3` e loro esportazione |
 | `scripts/calibrate_camera.py` | 2 | intrinseche con la scacchiera |
-| `scripts/calibrate_hand_eye.py` | 2, 4 | mano-occhio (`collect`, `solve`) |
+| `third_party/iiwa_d456_calibration/` | 2, 4 | **procedura ufficiale** di calibrazione del laboratorio (procedura guidata, raccolta, calcolo, verifica) |
+| `scripts/import_lab_calibration.py`, `config/calibration/lab_cell_20261203.json` | 2 | risultato del laboratorio → file della pipeline; calibrazione in uso (3/12) |
+| `scripts/calibrate_hand_eye.py` | 2, 4 | alternativa: mano-occhio del progetto (`collect`, `solve`) |
 | `requirements-calibration.txt` | 2 | pacchetti del Python di Windows |
 | `scripts/download_sam3.py` | 3 | pesi di SAM 3 in `data/external/sam3-prepared` |
 | `pipeline/real/segment.py`, `pipeline/common/vision.py` | 3 | stadio `segment` e caricamento di SAM 3 |

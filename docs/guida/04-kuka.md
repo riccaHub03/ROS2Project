@@ -65,6 +65,7 @@ Quindi anche i programmi che **non muovono** il robot, ma leggono la sua posa, i
 | Programma | Cosa fa col robot | In T1 | In AUT |
 |---|---|---|---|
 | `scripts/check_robot.sh` | legge stato e giunti | tenere consenso e Start **durante il controllo** (2 s), altrimenti FAIL "sessione FRI" | funziona; segnala un WARN "modalità AUT" |
+| `third_party/iiwa_d456_calibration` (`handeye_collect.py`, `handeye_verify.py`, procedura guidata) | **muove** il robot sulle pose pianificate e legge la TF della flangia | ok tenendo i tasti | con `--aut`: `y` + conto alla rovescia di 3 s **a ogni** movimento; la procedura guidata è pensata per una persona in AUT |
 | `scripts/calibrate_hand_eye.py collect` | legge la TF della flangia a ogni scatto | tenere i tasti **a ogni scatto**; per spostare il braccio vedi [2. Camera](02-camera-realsense.md#la-mano-occhio-e-le-modalità-del-robot) | funziona senza opzioni; il braccio si sposta con la finestra cartesiana |
 | `run_pipeline_real.py --source ros2` (cattura con `--ee-frame` o `--handeye-yaml`) | legge la TF alla cattura | tenere i tasti durante la cattura | funziona |
 | `run_pipeline_real.py --execute-robot` / `python3 -m pipeline.real.fri_stream` | **muove** (percorso validato) | ok: scrivere `MOVE`, tenere i tasti fino a "done" | **rifiuta** senza `--robot-aut` (pipeline) / `--aut` (fri_stream); con l'opzione: `MOVE` + conto alla rovescia di 3 s |

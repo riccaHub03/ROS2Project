@@ -130,14 +130,19 @@ programma deve usarla** (ponte, RealSense Viewer, `usbipd attach`).
 
 ## Calibrazione mano-occhio con scacchiera sulla flangia
 
+> **Procedura ufficiale:** quella del laboratorio, in `third_party/iiwa_d456_calibration` (procedura guidata, raccolta e verifica
+> automatiche), il cui risultato si importa con `scripts/import_lab_calibration.py`: vedi
+> [guida, camera](guida/02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla). Lo script del progetto descritto qui resta
+> come alternativa. La scacchiera del laboratorio ha quadrati da **21,45 mm**, non 21.
+
 Con la D456 fissa, fissare rigidamente la scacchiera alla flangia. Servono le intrinseche del flusso colore grezzo alla risoluzione calibrata, il lato misurato dei quadrati e la TF `lbr_link_0 ← lbr_link_ee` del KUKA. Lo script abbina gli angoli rilevati alla posa della flangia al timestamp dell'immagine. La posa della scacchiera sulla flangia viene stimata insieme alla posa della camera.
 
 Dal runtime ROS 2 con OpenCV (`opencv-python` oppure `opencv-python-headless`), driver del robot e topic colore disponibili, raccogliere circa 16 pose fermando il braccio prima di ogni Invio. Variare la rotazione su due assi. Usare `q` per terminare. Il comando usa **21 mm come esempio** per una scacchiera con 4×6 angoli interni. Sostituire il valore con la propria misura e adattare `--color-topic` e i nomi dei frame alla TF della cella.
 
 ```bash
-python3 scripts/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21 \
+python3 scripts/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21.45 \
   --output data/calibration/handeye_fit.jsonl
-python3 scripts/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21 \
+python3 scripts/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21.45 \
   --output data/calibration/handeye_verify.jsonl
 python3 scripts/calibrate_hand_eye.py solve --samples data/calibration/handeye_fit.jsonl \
   --verify-samples data/calibration/handeye_verify.jsonl \

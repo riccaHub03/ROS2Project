@@ -118,7 +118,11 @@ def intrinsics_quality(data: Dict[str, Any]) -> List[Check]:
                      "" if good else "valori impossibili (fuoco <= 0, centro fuori immagine, fx/fy strano): rifare la calibrazione"))
     calib = data.get("calibration") or {}
     rms = calib.get("rms_reprojection_error_px")
-    if rms is None:
+    if calib.get("source") == "factory_camera_info":
+        # scripts/import_lab_calibration.py: la mano-occhio del laboratorio usa le intrinseche di fabbrica della D456
+        out.append(Check(OK, "intrinseche: provenienza", "valori di fabbrica della camera, gli stessi usati dalla mano-occhio "
+                         "del laboratorio (nessun errore di riproiezione da riportare)"))
+    elif rms is None:
         out.append(Check(WARN, "intrinseche: qualita'", "manca rms_reprojection_error_px", "rifare con scripts/calibrate_camera.py"))
     else:
         status = OK if rms < 0.5 else (WARN if rms < 1.0 else FAIL)
