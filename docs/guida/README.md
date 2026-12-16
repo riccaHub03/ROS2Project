@@ -18,6 +18,7 @@ Una pagina per ogni pezzo dell'attrezzatura. Ogni pagina ha sempre le stesse sez
 | 5 | [Pinza Robotiq 2F-140](05-pinza.md) | come la conosce il software; oggi azionata a mano |
 | 6 | [GraspGen](06-graspgen.md) | le prese per la 2F-140 e la loro verifica in PyBullet. ZeroMQ, porta 5556, tunnel SSH |
 
+Installazione dell'ambiente (Docker, versioni, scelte): [docs/installazione.md](../installazione.md).
 Approfondimenti tecnici: [robot reale e FRI](../robot-reale-fri.md) · [RealSense](../realsense.md) ·
 [revisione LLM](../segmentation-llm.md) · [GraspGen](../graspgen.md) · [kit del laboratorio](../../third_party/medrob_iiwa_kit/README.md).
 

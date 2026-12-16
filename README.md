@@ -29,15 +29,20 @@ stati rimossi. PyBullet resta perché è dove si verifica il percorso (IK, colli
 
 ## 2. Installazione (una volta)
 
+Passi completi, versioni e motivazione delle scelte (Docker, Humble, venv, colcon/GCC, utente, versioni fissate):
+**[docs/installazione.md](docs/installazione.md)**.
+
 ```bash
 git clone --recurse-submodules https://github.com/riccaHub03/ROS2Project.git && cd ROS2Project
-bash scripts/docker_shell.sh build            # immagine ROS 2 Humble + dipendenze
+bash scripts/docker_shell.sh build            # immagine ROS 2 Humble + dipendenze, con il tuo UID (circa 8 GB)
 bash scripts/docker_shell.sh                  # entra nel container (progetto in /workspace, rete dell'host)
 # dentro il container:
 bash scripts/ros2_setup.sh                    # lbr-stack FRI 1.16 in ROS2_workspace + kit medrob_iiwa_kit (10-20 min)
-python3 -m pipeline.prepare_assets            # URDF iiwa 7 e Robotiq 2F-140 in data/external (shell SENZA ROS caricato)
+env -u PYTHONPATH python3 -m pipeline.prepare_assets   # URDF iiwa 7 e Robotiq 2F-140 (xacro fissato, non quello di ROS)
 python3 scripts/download_sam3.py              # pesi SAM 3 (serve l'accesso Hugging Face)
 ```
+
+Chi viene dal vecchio container (`container_ROS2_v3`): [passaggio al nuovo](docs/installazione.md#6-dal-vecchio-container-al-nuovo).
 
 In ogni terminale della pipeline reale: `source scripts/robot_env.sh` (ROS 2 + lbr-stack 1.16 + kit + dominio ROS 30: driver, camera e
 pipeline devono stare nello stesso dominio).

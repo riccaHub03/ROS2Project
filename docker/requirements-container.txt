@@ -1,0 +1,65 @@
+# Pacchetti pip dell'immagine Docker del progetto, a versione ESATTA (blocco completo, dipendenze indirette comprese).
+# Sono quelli del container in cui la pipeline reale e' stata provata (container_ROS2_v3, `pip freeze` di /usr/local, 3/12/2026):
+# ricostruendo l'immagine si riottiene lo stesso ambiente. Motivi e procedura di aggiornamento: docs/installazione.md.
+#
+# Non sono qui, di proposito:
+#   - torch / torchvision: installati prima, dall'indice CPU di PyTorch (vedi docker/Dockerfile);
+#   - OpenCV: si usa python3-opencv di apt (4.5.4, con finestre GTK, compilato per cv_bridge di ROS). opencv-python(-headless) da pip
+#     lo nasconderebbe: niente finestre e ABI diversa da cv_bridge;
+#   - matplotlib, PyYAML, jinja2, ...: arrivano da apt con ROS Humble (desktop-full) e restano quelli.
+
+# --- strumenti di installazione -----------------------------------------------------------------------------------------------
+setuptools==78.1.0            # < 80: colcon-core lo richiede (setuptools >= 80 rompe la compilazione dei pacchetti Python con colcon).
+                              # Senza questa riga torch porta setuptools 84. `pip freeze` non lo elenca: va fissato a mano.
+
+# --- numerica e geometria -----------------------------------------------------------------------------------------------------
+numpy==1.26.4                 # ultima 1.x: python3-opencv e cv_bridge di Humble sono compilati per numpy 1.x (numpy 2 li rompe)
+scipy==1.15.3
+pillow==12.1.1
+trimesh==5.2.0
+fast_simplification==0.2.0
+networkx==3.4.2
+sympy==1.14.0
+mpmath==1.3.0
+
+# --- simulazione e modello del robot -----------------------------------------------------------------------------------------
+pybullet==3.2.7               # IK, collisioni e validazione del percorso (stadio simulate), twin del kit del laboratorio
+xacro==2.1.1                  # espansione degli URDF dell'iiwa 7 e della Robotiq (python3 -m pipeline.prepare_assets)
+
+# --- SAM 3 (Transformers) e download dei pesi ---------------------------------------------------------------------------------
+transformers==5.2.0           # Sam3Model / Sam3Processor: versione provata con SAM 3 sulla CPU
+tokenizers==0.22.2
+safetensors==0.8.0
+huggingface_hub==1.33.0
+hf-xet==1.7.0
+regex==2026.9.29
+tqdm==4.70.1
+filelock==3.32.3
+fsspec==2026.7.0
+packaging==26.3
+typing_extensions==4.16.0
+httpx==0.28.1
+httpcore==1.0.9
+h11==0.16.0
+anyio==4.15.1
+certifi==2026.10.19
+idna==3.20
+exceptiongroup==1.3.1
+typer==0.27.3
+typer-slim==0.24.0
+click==8.5.0
+rich==15.0.0
+markdown-it-py==4.2.0
+mdurl==0.1.2
+Pygments==2.21.0
+shellingham==1.5.4
+annotated-doc==0.0.5
+tomli==2.5.0
+
+# --- camera RealSense --------------------------------------------------------------------------------------------------------
+pyrealsense2==2.59.2.11152    # stessa versione di ros-humble-librealsense2 e dell'SDK Windows: le registrazioni .db3 restano compatibili
+
+# --- client GraspGen (il modello gira sul PC con la GPU) -----------------------------------------------------------------------
+pyzmq==27.1.0
+msgpack==1.1.2
+msgpack-numpy==0.4.8
