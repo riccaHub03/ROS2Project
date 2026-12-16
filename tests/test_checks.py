@@ -68,6 +68,20 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(c.ollama_models({"models": [{"name": "qwen3.5:9b"}, {"name": "qwen3.5:4b"}]}), ["qwen3.5:9b", "qwen3.5:4b"])
 
 
+class SharedMemoryTests(unittest.TestCase):
+    def test_container_without_ipc_host_is_a_fail(self):
+        result = c.shared_memory(64, 15)
+        self.assertEqual(result.status, c.FAIL)
+        self.assertIn("--ipc host", result.detail)
+        self.assertIn("docker_shell.sh", result.fix)
+
+    def test_full_but_large_shm_is_a_warning(self):
+        self.assertEqual(c.shared_memory(7900, 50).status, c.WARN)
+
+    def test_host_shm_is_ok(self):
+        self.assertEqual(c.shared_memory(7900, 7800).status, c.OK)
+
+
 class CalibrationQualityTests(unittest.TestCase):
     def test_good_intrinsics(self):
         result = statuses(c.intrinsics_quality(intrinsics()))

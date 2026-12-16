@@ -92,6 +92,29 @@ def fri_version(system_config_text: str) -> Optional[tuple]:
     return (int(major.group(1)), int(minor.group(1))) if major and minor else None
 
 
+SHM_MIN_TOTAL_MB, SHM_MIN_FREE_MB = 256, 128   # il profilo DDS del kit riserva 16 MB di /dev/shm per ogni processo ROS
+
+
+def shared_memory(total_mb: float, free_mb: float) -> Check:
+    """/dev/shm per DDS. Con i 64 MB di un container senza ``--ipc host`` i processi del driver non si parlano: gli spawner
+    di joint_state_broadcaster e del controller di posizione muoiono dopo 30 s e /lbr/joint_states non arriva mai."""
+    detail = f"/dev/shm {total_mb:.0f} MB, liberi {free_mb:.0f} MB"
+    if total_mb < SHM_MIN_TOTAL_MB:
+        return Check(FAIL, "DDS: memoria condivisa", detail + ": container creato senza --ipc host",
+                     "ricreare il container con bash scripts/docker_shell.sh (docs/installazione.md, opzioni del container)")
+    if free_mb < SHM_MIN_FREE_MB:
+        return Check(WARN, "DDS: memoria condivisa", detail, "fastdds shm clean (segmenti di programmi interrotti)")
+    return Check(OK, "DDS: memoria condivisa", detail)
+
+
+def _shared_memory_now(path: str = "/dev/shm") -> Check:
+    try:
+        st = os.statvfs(path)
+    except OSError as exc:
+        return Check(SKIP, "DDS: memoria condivisa", f"{path} non leggibile: {exc}")
+    return shared_memory(st.f_blocks * st.f_frsize / 2**20, st.f_bavail * st.f_frsize / 2**20)
+
+
 def _age_days(stamp: Any) -> Optional[float]:
     try:
         when = datetime.datetime.fromisoformat(str(stamp))
@@ -255,6 +278,7 @@ def check_robot(args) -> List[Check]:
     checks.append(Check(OK if port else WARN, "driver: porta FRI", f"UDP {FRI_PORT} " + ("in ascolto (driver avviato)" if port else "libera"),
                         "" if port else "avviare il driver: ros2 launch lbr_bringup hardware.launch.py "
                         "ctrl:=lbr_joint_position_command_controller model:=iiwa7 (o bash scripts/robot_tmux.sh)"))
+    checks.append(_shared_memory_now())
     rclpy, qos = _ros()
     if rclpy is None:
         checks.append(Check(FAIL, "ROS 2", "rclpy non disponibile", "source scripts/robot_env.sh dentro il container"))
@@ -312,6 +336,7 @@ def check_camera(args) -> List[Check]:
         checks.append(Check(OK if found else WARN, "camera: USB", "; ".join(found) if found else "nessuna RealSense vista su USB",
                             "" if found else "su WSL: usbipd attach --wsl --busid <id>, oppure camera su Windows con "
                             "scripts/realsense_bridge.py (allora qui conta il controllo dei topic)"))
+    checks.append(_shared_memory_now())
     rclpy, qos = _ros()
     if rclpy is None:
         checks.append(Check(FAIL, "ROS 2", "rclpy non disponibile", "source scripts/robot_env.sh dentro il container"))

@@ -14,7 +14,8 @@ Cosi' `pipeline.real --source ros2` (preflight e cattura) acquisisce dal vivo se
   python3 scripts/realsense_bridge.py ros                              # nel container, con ROS 2 caricato
   bash scripts/rs_windows.sh scripts/realsense_bridge.py send          # in WSL: Python di Windows, vede la camera
 
-L'ordine di avvio non conta: il mittente riprova finche' il ricevitore non c'e' e si ricollega se cade. I messaggi
+L'ordine di avvio non conta: il mittente riprova finche' il ricevitore non c'e' e si ricollega se cade; se la camera
+si scollega aspetta che torni e riparte da solo (il ricevitore vede una nuova connessione). I messaggi
 hanno l'istante di arrivo nel container (colore e profondita' arrivano insieme: scarto zero). Il ponte NON pubblica la
 TF world -> camera: viene dalla calibrazione mano-occhio (vedi README). Guida: docs/realsense.md
 """
@@ -64,6 +65,10 @@ def parse_profile(text: str) -> tuple[int, int, int]:
 
 
 # ------------------------------------------------------------------------------------------------ sorgenti (Windows)
+class CameraUnavailable(RuntimeError):
+    """La camera non c'e' o non si avvia: il mittente aspetta e riprova invece di uscire."""
+
+
 def open_camera(args):
     """Apre la RealSense: colore + profondita' allineata al colore. Ritorna (intestazione, grab, close)."""
     import numpy as np
@@ -71,7 +76,8 @@ def open_camera(args):
 
     devs = rs.context().query_devices()
     if not len(devs):
-        sys.exit("Nessuna RealSense trovata: collegala, chiudi il RealSense Viewer (diagnosi: scripts/realsense_probe.py)")
+        raise CameraUnavailable("Nessuna RealSense trovata: collegala, chiudi il RealSense Viewer "
+                                "(diagnosi: scripts/realsense_probe.py).")
     dev = devs[0]
     info = {k: dev.get_info(getattr(rs.camera_info, k)) if dev.supports(getattr(rs.camera_info, k)) else "?"
             for k in ("name", "serial_number", "usb_type_descriptor")}
@@ -93,8 +99,8 @@ def open_camera(args):
     depth_avail = profiles(rs.stream.depth, rs.format.z16)
     d = pick([p for p in depth_avail if c and p[2] == c[2]] or depth_avail, w, h, c[2] if c else fps)
     if c is None or d is None:
-        sys.exit(f"La camera non offre colore e profondita' insieme con il collegamento USB {info['usb_type_descriptor']}: "
-                 "serve una porta USB 3 (scripts/realsense_probe.py)")
+        raise CameraUnavailable(f"La camera non offre colore e profondita' insieme con il collegamento USB "
+                                f"{info['usb_type_descriptor']}: serve una porta USB 3 (scripts/realsense_probe.py).")
     cfg = rs.config()
     cfg.enable_device(info["serial_number"])
     cfg.enable_stream(rs.stream.color, c[0], c[1], rs.format.bgr8, c[2])
@@ -103,7 +109,7 @@ def open_camera(args):
     try:
         profile = pipe.start(cfg)
     except RuntimeError as exc:
-        sys.exit(f"Impossibile avviare la camera ({exc}): e' aperta in un altro programma?")
+        raise CameraUnavailable(f"Impossibile avviare la camera ({exc}): e' aperta in un altro programma?") from exc
     align = rs.align(rs.stream.color)
     i = profile.get_stream(rs.stream.color).as_video_stream_profile().get_intrinsics()
     header = {
@@ -126,14 +132,40 @@ def open_camera(args):
 
 
 # ------------------------------------------------------------------------------------------------ mittente (Windows)
+def stop_camera(close) -> None:
+    """Ferma la pipeline; se la camera si e' scollegata pyrealsense2 l'ha gia' fermata e stop() solleva RuntimeError."""
+    try:
+        close()
+    except RuntimeError:
+        pass
+
+
+def wait_camera(args):
+    """Apre la camera; finche' non c'e' (scollegata, USB 2, occupata) riprova ogni 2 s invece di uscire."""
+    said = None
+    while True:
+        try:
+            header, grab, close = open_camera(args)
+        except CameraUnavailable as exc:
+            if str(exc) != said:
+                print(f"{exc} Riprovo ogni 2 s (Ctrl+C per uscire).")
+                said = str(exc)
+            time.sleep(2)
+            continue
+        print(f"{header['name']} {header['serial']} (USB {header['usb']}): colore {header['width']}x{header['height']}@"
+              f"{header['fps']}, profondita' {'x'.join(map(str, header['depth_profile'][:2]))} allineata al colore.")
+        return header, grab, close
+
+
 def run_send(args) -> int:
-    header, grab, close = open_camera(args)
-    print(f"{header['name']} {header['serial']} (USB {header['usb']}): colore {header['width']}x{header['height']}@"
-          f"{header['fps']}, profondita' {'x'.join(map(str, header['depth_profile'][:2]))} allineata al colore.")
-    print(f"Invio a {args.host}:{args.port}. Ctrl+C per fermare.")
+    camera = None
     waiting = False
+    print(f"Invio a {args.host}:{args.port}. Ctrl+C per fermare.")
     try:
         while True:
+            if camera is None:
+                camera = wait_camera(args)
+            header, grab, close = camera
             try:
                 sock = socket.create_connection((args.host, args.port), timeout=2)
             except OSError:
@@ -152,10 +184,12 @@ def run_send(args) -> int:
                 while True:
                     try:
                         item = grab()
-                    except RuntimeError as exc:  # pyrealsense2: nessun fotogramma entro il tempo limite
-                        print(f"La camera non manda fotogrammi ({exc}): controlla il collegamento con "
-                              "scripts/realsense_probe.py")
-                        return 2
+                    except RuntimeError as exc:  # pyrealsense2: nessun fotogramma entro il tempo limite, camera scollegata
+                        print(f"La camera non manda fotogrammi ({exc}): la riapro appena torna "
+                              "(diagnosi: scripts/realsense_probe.py).")
+                        stop_camera(close)
+                        camera = None
+                        break
                     if item is None:
                         continue
                     n, color, depth = item
@@ -173,7 +207,8 @@ def run_send(args) -> int:
     except KeyboardInterrupt:
         print("Fermato.")
     finally:
-        close()
+        if camera is not None:
+            stop_camera(camera[2])
     return 0
 
 

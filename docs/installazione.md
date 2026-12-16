@@ -280,7 +280,7 @@ Registro della revisione del 3 dicembre 2026: ogni voce è stata riprodotta e po
 | I terminali `docker exec` non caricavano ROS | `ros2` e `rclpy` mancanti nei terminali nuovi | ROS, workspace e `PYTHONPATH` in `/etc/bash.bashrc` |
 | `ffmpeg` mancante | `--sim-video` falliva; il test del video delle evidenze veniva saltato | `ffmpeg` nell'immagine; ora il test gira e passa |
 | `lbr_moveit` installa un pacchetto Python chiamato `scripts` | con il workspace del robot caricato, `from scripts.test_clip_sim import …` falliva (stadio `simulate`), **anche nel vecchio container** con `robot_env.sh` | `scripts/__init__.py`: la cartella del progetto è un pacchetto vero e viene prima nel `PYTHONPATH` |
-| `/dev/shm` di 64 MB nel container | immagini della camera su DDS con memoria condivisa a rischio, avviso "SHM Transport not supported" | `--ipc host` in `docker_shell.sh` |
+| `/dev/shm` di 64 MB nel container | immagini della camera su DDS con memoria condivisa a rischio, avviso "SHM Transport not supported". Il 16/12 sul robot vero: spawner del driver morti dopo 30 s, niente `/lbr/joint_states` | `--ipc host` in `docker_shell.sh`; `robot_env.sh` avvisa e pulisce i segmenti orfani, `check_robot.sh`/`check_camera.sh` lo controllano |
 | Con ROS caricato `import xacro` prende lo xacro di ROS | URDF preparati con una versione diversa da quella fissata | `env -u PYTHONPATH python3 -m pipeline.prepare_assets` |
 
 Verifiche fatte sulla nuova immagine:

@@ -144,6 +144,10 @@ bash scripts/check_camera.sh                                             # conta
 
 - Ponte, diagnosi, registrazione, esportazione e calibrazione intrinseca: provati su dati sintetici e sulla registrazione del
   laboratorio; il ponte fino a `preflight` e `capture` della pipeline.
+- 16 dicembre 2026, in laboratorio: D456 su USB 3.2, ponte a 15 fotogrammi/s, `check_camera.sh` con colore, profondità (76%
+  valida) e CameraInfo OK. Se la camera si scollega il mittente ora **aspetta che torni e riparte da solo** (prima usciva con
+  un errore); il ricevitore vede una nuova connessione. Nel container il ponte vuole `--ipc host` come il driver: con 64 MB di
+  `/dev/shm` passava solo il `CameraInfo`.
 - Calibrazione del laboratorio del 3/12 importata (`scripts/import_lab_calibration.py`): accettata dal caricatore della pipeline e
   da `check_calibration.sh` (tutto OK); il comando della TF per `camera_link` coincide con quello del laboratorio. Test in
   `tests/test_import_lab_calibration.py`.

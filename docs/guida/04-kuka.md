@@ -140,6 +140,9 @@ Cause possibili e come distinguerle:
 | Sintomo | Causa | Rimedio |
 |---|---|---|
 | il driver stampa `Awaiting robot heartbeat` per sempre | firewall, IP sbagliato, LBRServer non avviato | `fri-listen`, regola del firewall, IP nel dialogo = 192.168.10.11 |
+| il robot si collega (`COMMANDING_ACTIVE` nel log del driver) ma `/lbr/joint_states` non arriva; nel log `process has died` per gli spawner di `joint_state_broadcaster` e `lbr_joint_position_command_controller`; errori rossi `RTPS_TRANSPORT_SHM` | container creato **senza `--ipc host`** (il vecchio `container_ROS2_v3`): `/dev/shm` di 64 MB, il profilo DDS del kit ne vuole 16 per processo e i nodi non si parlano | usare il container del progetto: `bash scripts/docker_shell.sh` ([installazione, §6](../installazione.md#6-dal-vecchio-container-al-nuovo)). `robot_env.sh` e `check_robot.sh` ora lo segnalano (`DDS: memoria condivisa`) |
+| la scheda Ethernet di Windows risulta `Disconnected`, eth0 della WSL `DOWN` | cavo sfilato dal PC o dalla X66 | cavo **direttamente** nella porta Ethernet del portatile, senza adattatori; `check_connections.py robot` mostra lo stato della scheda di Windows |
+| cavo in un adattatore USB-Ethernet e nessuna scheda nuova in Windows | adattatore non riconosciuto (driver, porta, adattatore guasto) | tornare alla porta integrata, già configurata; un adattatore nuovo va configurato da capo (IP fisso) |
 | in T1 la connessione cade dopo pochi secondi | consenso o Start rilasciati (T1 è "uomo presente") | tenerli premuti per tutta la sessione, poi riavviare driver → LBRServer |
 | `UDP port 30200 is already in use` | un altro driver è acceso | Ctrl-C nel suo terminale (`tmux kill-session -t medrob` se è nel tmux) |
 | un programma non muove nulla e si ferma per errore di inseguimento | è attivo il controller cartesiano (dopo la finestra cartesiana) | nella finestra: "Back to joint position" |
@@ -151,4 +154,12 @@ Cause possibili e come distinguerle:
 
 - lbr-stack FRI 1.16 compilato nel container; `move_demo.py` e lo stadio `robot` provati sull'hardware finto di lbr-stack.
 - 3 dicembre 2026: prima sessione sul robot del laboratorio, con problemi di collegamento e con le modalità T1/AUT (questa guida
-  e `check_connections.py` nascono da lì). Da aggiornare con l'esito delle prossime prove.
+  e `check_connections.py` nascono da lì).
+- 16 dicembre 2026, portatile Windows + WSL: applicata la **Via B** (rete mirrored, IP fisso sulla scheda integrata, firewall
+  Hyper-V e regola UDP 30200). `fri-listen`: 100 pacchetti/s da 192.168.10.10; driver + LBRServer in T1: `check_robot.sh` senza
+  FAIL (COMMANDING_ACTIVE, giunti a 100 Hz). Nel vecchio container, alla prova successiva in AUT, due spawner del driver sono morti
+  per la memoria condivisa (vedi sopra): nessun movimento eseguito. Il nuovo container (`surgical_ros2`, `--ipc host`) è creato e
+  il workspace ricompilato; con l'hardware finto tutti i controller sono attivi e i giunti arrivano a 100 Hz. **Da rifare in
+  laboratorio:** `check_robot.sh` e `move_demo.py --scale 0.3` sul robot vero nel nuovo container.
+- Su un PC Ubuntu nativo (con Docker) la stessa catena, la camera e la calibrazione mano-occhio del laboratorio hanno funzionato:
+  i problemi del portatile vengono dal tratto Windows → WSL → container, non dal codice.
