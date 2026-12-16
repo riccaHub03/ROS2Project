@@ -1,0 +1,9 @@
+{
+ "squares_x": 9,
+ "squares_y": 6,
+ "square_m": 0.03,
+ "marker_m": 0.0,
+ "dictionary": "none",
+ "paper": "test",
+ "kind": "chessboard"
+}

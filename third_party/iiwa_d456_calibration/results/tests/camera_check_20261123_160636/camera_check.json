@@ -1,0 +1,99 @@
+{
+ "time": "2026-11-23 16:06:36",
+ "device": {
+  "devices": [],
+  "raw": "No device detected. Is it plugged in?\n"
+ },
+ "rates_hz": {
+  "color": 4.32,
+  "aligned_depth": 4.3
+ },
+ "color_info": {
+  "width": 1280,
+  "height": 720,
+  "distortion_model": "plumb_bob",
+  "K": [
+   [
+    644.0,
+    0.0,
+    641.0
+   ],
+   [
+    0.0,
+    643.4,
+    376.5
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "D": [
+   -0.055,
+   0.066,
+   -0.0007,
+   0.0006,
+   -0.021
+  ],
+  "frame_id": "camera_color_optical_frame"
+ },
+ "T_camera_link_color_optical": {
+  "matrix": [
+   [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   [
+    -1.0,
+    0.0,
+    0.0,
+    0.059
+   ],
+   [
+    0.0,
+    -1.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "xyz_m": [
+   0.0,
+   0.059,
+   0.0
+  ],
+  "quat_xyzw": [
+   -0.5,
+   0.5,
+   -0.5,
+   0.5
+  ],
+  "rpy_rad": [
+   -1.570796327,
+   -0.0,
+   -1.570796327
+  ]
+ },
+ "exposure": {
+  "mean": 71.04284722222222,
+  "saturated_fraction": 0.0,
+  "dark_fraction": 0.00033094618055555557
+ },
+ "depth": {
+  "fill_full_image": 1.0,
+  "fill": 1.0,
+  "inlier_fraction": 0.9168946812596006,
+  "distance_m": 1.6,
+  "plane_rms_mm": 1.5844026792556386e-23,
+  "expected_rms_mm": 5.060538670620214,
+  "surface_tilt_deg": 0.0
+ }
+}

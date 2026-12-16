@@ -1,0 +1,217 @@
+{
+ "board": "/home/siqin/ros2_workspaces/humble/medical_semantic_instrument_sorting/realrobot/calibration/config/board_A4_4x6_45mm.json",
+ "seed": 4,
+ "kin_error": {
+  "mm": 0.3,
+  "deg": 0.02
+ },
+ "joint_noise_rad": 0.0001,
+ "planned": 16,
+ "rejected": [
+  {
+   "label": "tilt x-20 y+0 spin +0 shift (0, 0, 0)",
+   "reason": "no IK solution inside the joint-limit margin"
+  },
+  {
+   "label": "tilt x-15 y-15 spin +0 shift (0, 0, 0)",
+   "reason": "no IK solution inside the joint-limit margin"
+  },
+  {
+   "label": "tilt x-10 y+10 spin -30 shift (-0.06, 0, 0)",
+   "reason": "no IK solution inside the joint-limit margin"
+  }
+ ],
+ "detected": 16,
+ "log": [
+  {
+   "k": 0,
+   "label": "start",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8369367301428587,
+   "view_deg": 10.161878312366742
+  },
+  {
+   "k": 1,
+   "label": "tilt x-10 y-10 spin +0 shift (0, -0.08, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8589257314459485,
+   "view_deg": 24.426490969688718
+  },
+  {
+   "k": 2,
+   "label": "tilt x+0 y-20 spin +0 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8352944549594542,
+   "view_deg": 21.654389379153546
+  },
+  {
+   "k": 3,
+   "label": "tilt x+10 y-10 spin +0 shift (0, 0.08, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8220746815283597,
+   "view_deg": 4.177112401473632
+  },
+  {
+   "k": 4,
+   "label": "tilt x+15 y-15 spin +0 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.7955383526235966,
+   "view_deg": 14.58512148016252
+  },
+  {
+   "k": 5,
+   "label": "tilt x+12 y+0 spin -20 shift (0, 0, 0.06)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.7809071849334205,
+   "view_deg": 4.382806171105579
+  },
+  {
+   "k": 6,
+   "label": "tilt x+20 y+0 spin +0 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.78446000776554,
+   "view_deg": 8.545362838839521
+  },
+  {
+   "k": 7,
+   "label": "tilt x+15 y+15 spin +0 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.7980607218515928,
+   "view_deg": 14.847109685491867
+  },
+  {
+   "k": 8,
+   "label": "tilt x+0 y+20 spin +0 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.838629037782491,
+   "view_deg": 21.737681598601952
+  },
+  {
+   "k": 9,
+   "label": "tilt x+0 y+12 spin +20 shift (0, 0, -0.04)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8504276157014912,
+   "view_deg": 10.965826223378098
+  },
+  {
+   "k": 10,
+   "label": "tilt x+0 y+0 spin +45 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8376414589887093,
+   "view_deg": 10.317601957218498
+  },
+  {
+   "k": 11,
+   "label": "tilt x+15 y+0 spin +45 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8076294162731856,
+   "view_deg": 10.15209181698189
+  },
+  {
+   "k": 12,
+   "label": "tilt x+10 y+10 spin +30 shift (0.06, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.753757563373856,
+   "view_deg": 4.608193034946618
+  },
+  {
+   "k": 13,
+   "label": "tilt x-15 y+15 spin +0 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8736389392277067,
+   "view_deg": 27.719530233921205
+  },
+  {
+   "k": 14,
+   "label": "tilt x+0 y+0 spin -45 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8375956733201197,
+   "view_deg": 10.198779015071896
+  },
+  {
+   "k": 15,
+   "label": "tilt x+0 y-15 spin -45 shift (0, 0, 0)",
+   "corners": 15,
+   "ok": true,
+   "distance_m": 0.8108277798752683,
+   "view_deg": 10.008704920521899
+  }
+ ],
+ "camera_error_mm": 2.040189304965872,
+ "camera_error_deg": 0.13817196967171536,
+ "work_area_error_mm": {
+  "max": 2.5205476898524486,
+  "mean": 2.269841935526125
+ },
+ "refine_rms_px": 0.14338785949849284,
+ "cam_pos_sigma_mm": [
+  0.23309274710892158,
+  0.329690009056037,
+  0.2436166766129299
+ ],
+ "cam_rot_sigma_deg": 0.04393830928349464,
+ "best_start": "shah",
+ "classic": {
+  "tsai": {
+   "rms_px": 0.9862615336803829,
+   "err_mm": 5.1900954646253465,
+   "err_deg": 0.14604569782821405
+  },
+  "park": {
+   "rms_px": 0.7942970575351654,
+   "err_mm": 5.235622542708543,
+   "err_deg": 0.09102635146367508
+  },
+  "horaud": {
+   "rms_px": 0.7957661303588348,
+   "err_mm": 5.233952163576602,
+   "err_deg": 0.08845632884862743
+  },
+  "andreff": {
+   "rms_px": 5.616624160894596,
+   "err_mm": 29.00721193166094,
+   "err_deg": 0.07337698318893925
+  },
+  "daniilidis": {
+   "rms_px": 0.44781554939904294,
+   "err_mm": 2.1197246146189186,
+   "err_deg": 0.14842526662088892
+  },
+  "shah": {
+   "rms_px": 0.2054528983362658,
+   "err_mm": 1.6480107657691863,
+   "err_deg": 0.0884554940841515
+  },
+  "li": {
+   "rms_px": 5.102990923529506,
+   "err_mm": 22.788634062656953,
+   "err_deg": 0.08809209181241126
+  }
+ },
+ "loo": {
+  "rms_px_median": 0.15847293493416612,
+  "rms_px_max": 0.3082202842313212,
+  "centre_err_mm_median": 0.7298680187560924,
+  "centre_err_mm_max": 1.4285683647954188,
+  "camera_shift_mm_max": 1.9026819132081327
+ },
+ "Y_error": {
+  "mm": 0.6213614932845865,
+  "deg": 0.187630888576723
+ }
+}

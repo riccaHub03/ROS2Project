@@ -1,0 +1,7 @@
+verdict: GOOD
+samples used 16/16
+camera (colour optical frame) in lbr_link_0: x 1.2303 y 0.0475 z 0.8980 m, distance from the base 1.524 m
+pixel RMS 0.134 px; camera 1-sigma [0.22, 0.31, 0.23] mm, 0.041 deg; classic solvers spread 18.4 mm 0.17 deg (best start: shah)
+flange orientations span 47 deg
+leave-one-out: board centre error median 0.55 mm, max 1.61 mm; pixel RMS median 0.14 px
+D456 depth on the board: median bias +4.2 mm (range +3.2 .. +5.3) at 0.74-0.82 m

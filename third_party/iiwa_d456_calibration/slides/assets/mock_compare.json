@@ -1,0 +1,10 @@
+{
+ "camera_error_mm": 2.5461480480366605,
+ "camera_error_deg": 0.15270602640196412,
+ "camera_link_error_mm": 2.577553911168495,
+ "work_area_error_mm_mean": 0.7421028082649181,
+ "work_area_error_mm_max": 1.1869166565415852,
+ "depth_bias_true_mm": 4.0,
+ "depth_bias_reported_mm": 4.110665494150567,
+ "verdict": "GOOD"
+}
