@@ -286,7 +286,7 @@ Eseguire i comandi dalla radice della repo. Ogni cartella di output indicata dev
 
 ```bash
 cd /home/alice/Desktop/ROS2Project/ROS2Project
-bash scripts/run_ollama.sh
+# Ollama per Windows acceso (su un PC Ubuntu, branch pc-linux: bash scripts/run_ollama.sh)
 ```
 
 ```bash

@@ -31,8 +31,7 @@ Approfondimenti tecnici: [robot reale e FRI](../robot-reale-fri.md) · [RealSens
 | Sigla | Dove | Come ci si arriva |
 |---|---|---|
 | **Windows** | PowerShell o app di Windows | — |
-| **WSL** | terminale Linux del portatile Windows | si apre "Ubuntu" / `wsl`; vede anche Windows (`powershell.exe`, `usbipd.exe`) |
-| **host** | il PC Ubuntu del laboratorio, fuori dal container | terminale normale |
+| **WSL** | terminale Linux del portatile Windows (questo branch, `windows-wsl`; per un PC con Ubuntu c'è il branch `pc-linux`) | si apre "Ubuntu" / `wsl`; vede anche Windows (`powershell.exe`, `usbipd.exe`) |
 | **container** | il container ROS 2 del progetto (`/workspace`) | `bash scripts/docker_shell.sh`; per il robot e la camera **in ogni terminale** `source scripts/robot_env.sh` |
 | **PC GPU** | il PC con la scheda NVIDIA che ospita GraspGen | SSH |
 | **smartPAD** | il pannello del KUKA | — |
@@ -44,13 +43,13 @@ fine la pipeline.
 
 | # | Dove | Comando | Pagina |
 |---|---|---|---|
-| 0 | WSL o host | `python3 scripts/check_connections.py`: camera USB, cavo e IP del robot, rete WSL, firewall, ping | [2](02-camera-realsense.md), [4](04-kuka.md) |
-| 1 | host / Windows | `bash scripts/run_ollama.sh` (o Ollama per Windows), terminale dedicato | [1](01-ollama.md) |
+| 0 | WSL | `python3 scripts/check_connections.py`: camera USB, cavo e IP del robot, rete WSL, firewall, ping | [2](02-camera-realsense.md), [4](04-kuka.md) |
+| 1 | Windows | Ollama per Windows acceso | [1](01-ollama.md) |
 | 2 | PC GPU (+ tunnel) | `docker start ros2project-graspgen`; da un altro PC `ssh -N -L 5556:127.0.0.1:5556 …` | [6](06-graspgen.md) |
 | 3 | container | driver: `ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7` (o `bash scripts/robot_tmux.sh`) | [4](04-kuka.md) |
 | 4 | smartPAD | LBRServer: 10 ms, 192.168.10.11, POSITION_CONTROL, POSITION; **T1**: consenso + Start tenuti; **AUT**: Start | [4](04-kuka.md#modalità-t1-t2-aut) |
-| 5 | WSL + container | camera: `python3 scripts/realsense_bridge.py ros` (container) e `bash scripts/rs_windows.sh scripts/realsense_bridge.py send` (WSL); su Ubuntu `ros2 launch realsense2_camera rs_launch.py align_depth.enable:=true` | [2](02-camera-realsense.md) |
-| 6 | container | TF della calibrazione, terminale dedicato: `publish_tf_command` di `data/calibration/handeye_result.yaml` con `realsense2_camera`, `publish_tf_command_optical` col ponte (file creati da `scripts/import_lab_calibration.py`) | [2](02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla) |
+| 5 | WSL + container | camera: `python3 scripts/realsense_bridge.py ros` (container) e `bash scripts/rs_windows.sh scripts/realsense_bridge.py send` (WSL) | [2](02-camera-realsense.md) |
+| 6 | container | TF della calibrazione, terminale dedicato: `publish_tf_command_optical` di `data/calibration/handeye_result.yaml` (file creati da `scripts/import_lab_calibration.py`) | [2](02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla) |
 | 7 | container | `bash scripts/check_all.sh --llm-model qwen3.5:4b` (servizi, calibrazione, robot, camera) | tutte |
 | 8 | container | la pipeline (sotto) | tutte |
 
@@ -104,7 +103,6 @@ Tabella completa per ogni programma: [4. KUKA](04-kuka.md#modalità-t1-t2-aut).
 | `scripts/check_calibration.sh` | 2 | file di calibrazione presenti, completi, buoni e coerenti |
 | `scripts/check_robot.sh` | 4 | IP, ping, versione FRI, porta 30200, giunti, sessione, modalità |
 | `scripts/check_camera.sh` | 2 | topic della camera, un fotogramma RGB-D, confronto con la calibrazione |
-| `scripts/run_ollama.sh` | 1 | Ollama del progetto su 127.0.0.1:11434 |
 | `pipeline/plan.py` | 1 | stadio `plan` |
 | `pipeline/real/refine.py`, `config/segmentation_rules.md` | 1, 3 | stadio `refine` e le sue regole |
 | `scripts/realsense_probe.py` | 2 | diagnosi della camera (USB, fotogrammi al secondo) |

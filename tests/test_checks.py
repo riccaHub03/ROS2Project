@@ -53,12 +53,6 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(c.ping_received("3 packets transmitted, 0 received, 100% packet loss, time 2050ms"), 0)
         self.assertEqual(c.ping_received("ping: connect: Network is unreachable"), 0)
 
-    def test_realsense_on_usb(self):
-        lsusb = ("Bus 001 Device 002: ID 8086:0b5c Intel Corp. Intel(R) RealSense(TM) Depth Camera 455\n"
-                 "Bus 001 Device 003: ID 0b95:1790 ASIX Electronics Corp. AX88179 Gigabit Ethernet\n")
-        self.assertEqual(len(c.realsense_devices(lsusb)), 1)
-        self.assertEqual(c.realsense_devices("Bus 001 Device 003: ID 0b95:1790 ASIX\n"), [])
-
     def test_fri_version_from_the_driver_config(self):
         text = "hardware:\n  fri_client_sdk:\n    major_version: 1\n    minor_version: 16\n"
         self.assertEqual(c.fri_version(text), (1, 16))

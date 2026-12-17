@@ -1,7 +1,7 @@
 """Controlli prima di una sessione con l'attrezzatura reale. Non muovono nulla: leggono rete, ROS 2, file e servizi.
 
     python3 -m pipeline.real.checks robot         rete verso il controller KUKA, driver FRI 1.16, joint states, sessione FRI
-    python3 -m pipeline.real.checks camera        RealSense su USB, topic colore/profondita'/CameraInfo, un fotogramma, TF
+    python3 -m pipeline.real.checks camera        topic colore/profondita'/CameraInfo del ponte, un fotogramma, TF
     python3 -m pipeline.real.checks calibration   file YAML della calibrazione presenti, completi, coerenti e di buona qualita'
     python3 -m pipeline.real.checks services      Ollama + modello Qwen, pesi SAM 3, server GraspGen, URDF iiwa 7 / Robotiq, workspace
     python3 -m pipeline.real.checks all           tutto quanto, nell'ordine
@@ -39,7 +39,6 @@ log = logging.getLogger("real_checks")
 OK, WARN, FAIL, SKIP = "OK", "WARN", "FAIL", "SKIP"
 ROBOT_IP, PC_IP, FRI_PORT = "192.168.10.10", "192.168.10.11", 30200
 FRI_MINOR_REQUIRED = 16                       # FRI del controller del laboratorio (vedi third_party/medrob_iiwa_kit)
-REALSENSE_VENDOR = "8086"
 DEFAULT_INTRINSICS = "data/calibration/camera_intrinsics.yaml"
 DEFAULT_HANDEYE = "data/calibration/handeye_result.yaml"
 DEFAULT_LLM = "qwen3.5:9b"
@@ -77,12 +76,6 @@ def ping_received(ping_output: str) -> int:
     """Risposte ricevute da ``ping`` ("3 packets transmitted, 2 received, ...")."""
     m = re.search(r"(\d+) (?:packets )?received", ping_output)
     return int(m.group(1)) if m else 0
-
-
-def realsense_devices(lsusb_output: str) -> List[str]:
-    """Righe di ``lsusb`` che sono camere Intel RealSense (vendor 8086)."""
-    return [line.strip() for line in lsusb_output.splitlines()
-            if f"ID {REALSENSE_VENDOR}:" in line and ("RealSense" in line or "Intel" in line)]
 
 
 def fri_version(system_config_text: str) -> Optional[tuple]:
@@ -261,7 +254,7 @@ def check_robot(args) -> List[Check]:
     clash = [f"{i} {x}" for i, a in addrs.items() for x in a if x.startswith("192.168.10.") and i not in mine]
     checks.append(Check(OK if mine else FAIL, "rete: indirizzo del PC",
                         f"{args.pc_ip} su {', '.join(mine)}" if mine else f"nessuna interfaccia ha {args.pc_ip}",
-                        "" if mine else "nella WSL: sudo ip addr add 192.168.10.11/24 dev <ethX> (docs/robot-reale-fri.md, rete)"))
+                        "" if mine else "rete mirrored della WSL e IP fisso sulla scheda Ethernet di Windows (python3 scripts/check_connections.py robot, nella WSL)"))
     if clash:
         checks.append(Check(WARN, "rete: altre interfacce su 192.168.10.x", ", ".join(clash), "scollegarle durante la sessione"))
     ping = _run(["ping", "-c", "3", "-W", "1", args.robot_ip], timeout=8)
@@ -328,14 +321,7 @@ def check_robot(args) -> List[Check]:
 
 def check_camera(args) -> List[Check]:
     checks: List[Check] = []
-    usb = _run(["lsusb"])
-    if usb is None:
-        checks.append(Check(SKIP, "camera: USB", "lsusb non disponibile"))
-    else:
-        found = realsense_devices(usb)
-        checks.append(Check(OK if found else WARN, "camera: USB", "; ".join(found) if found else "nessuna RealSense vista su USB",
-                            "" if found else "su WSL: usbipd attach --wsl --busid <id>, oppure camera su Windows con "
-                            "scripts/realsense_bridge.py (allora qui conta il controllo dei topic)"))
+    # la camera resta a Windows: qui contano i topic del ponte (USB: python3 scripts/check_connections.py camera, nella WSL)
     checks.append(_shared_memory_now())
     rclpy, qos = _ros()
     if rclpy is None:
@@ -353,8 +339,8 @@ def check_camera(args) -> List[Check]:
         if g["count"] == 0:
             camera_topics = [t for t in got["_topics"] if "camera" in t or "image" in t][:8]
             checks.append(Check(FAIL, f"camera: topic {name}", f"nessun messaggio su {g['topic']} in {args.duration:.1f} s; "
-                                f"topic pubblicati: {camera_topics or 'nessuno'}", "avviare realsense2_camera (align_depth.enable:=true) o il ponte "
-                                "da Windows; nomi in camera_overhead.ros2 del YAML; stesso ROS_DOMAIN_ID"))
+                                f"topic pubblicati: {camera_topics or 'nessuno'}", "avviare il ponte: realsense_bridge.py ros (container) e "
+                                "rs_windows.sh scripts/realsense_bridge.py send (WSL); stesso ROS_DOMAIN_ID"))
             continue
         msg = g["last"]
         extra = f", {msg.width}x{msg.height}" + (f", {msg.encoding}" if hasattr(msg, "encoding") else "")
@@ -446,7 +432,7 @@ def check_services(args) -> List[Check]:
         except Exception:
             continue
     if reached is None:
-        checks.append(Check(FAIL, "Ollama", "nessun server risponde", "avviare Ollama (host Windows: 172.19.128.1:11434 dal container)"))
+        checks.append(Check(FAIL, "Ollama", "nessun server risponde", "avviare Ollama per Windows (con rete NAT: OLLAMA_HOST=0.0.0.0 su Windows)"))
     else:
         has = args.llm_model in reached[1]
         checks.append(Check(OK if has else FAIL, "Ollama: modello", f"{reached[0]}: " + (f"{args.llm_model} presente" if has else

@@ -13,20 +13,15 @@ portare i pixel della maschera in punti 3D nel frame del robot.
 | Tratto | Protocollo | Dettagli |
 |---|---|---|
 | Camera → PC | **USB 3** (UVC) | serve un collegamento **USB 3.2**: con USB 2.1 la profondità non parte o è molto limitata |
-| PC → container (solo Windows + WSL) | **TCP** `localhost:50551`, fotogrammi grezzi | `scripts/realsense_bridge.py`: circa 620 MB/s disponibili, 15 fotogrammi/s, ritardo misurato 15–18 ms |
+| Windows → container | **TCP** `localhost:50551`, fotogrammi grezzi | `scripts/realsense_bridge.py`: circa 620 MB/s disponibili, 15 fotogrammi/s, ritardo misurato 15–18 ms |
 | Driver → pipeline | **ROS 2** (DDS), QoS "sensor data" | topic `/camera/color/image_raw` (`bgr8`), `/camera/aligned_depth_to_color/image_raw` (`16UC1` in mm), `/camera/color/camera_info`; frame `camera_color_optical_frame` |
 
 Le immagini sono messaggi grandi: `robot_env.sh` carica il profilo Fast DDS del kit, con memoria condivisa e messaggi fino a 16 MB.
 
-**Due strade, a seconda del PC.**
-
-| PC | Chi legge la camera | Perché |
-|---|---|---|
-| Portatile **Windows + WSL** | il **Python di Windows** (venv o conda con `pyrealsense2`), poi il ponte verso il container | RealSense non supporta WSL2: passata alla WSL con `usbipd`, la camera veniva vista ma **non mandava fotogrammi**. Su Windows i driver sono nativi |
-| PC **Ubuntu** del laboratorio | il driver ROS 2 `realsense2_camera` (`ros2 launch realsense2_camera rs_launch.py camera_namespace:=/ align_depth.enable:=true`: senza `camera_namespace:=/` i topic finiscono sotto `/camera/camera/` e la pipeline non li trova) | Linux è supportato direttamente; il container deve vedere la USB |
-
-In entrambi i casi i topic sono gli stessi e la pipeline non cambia. **La camera la usa un solo programma alla volta**: ponte,
-RealSense Viewer, `realsense2_camera` e `usbipd attach` si escludono a vicenda.
+**Chi legge la camera: il Python di Windows** (venv o conda con `pyrealsense2`), poi il ponte verso il container. RealSense non
+supporta WSL2: passata alla WSL con `usbipd`, la camera veniva vista ma **non mandava fotogrammi**; su Windows i driver sono nativi.
+**La camera la usa un solo programma alla volta**: ponte, RealSense Viewer, probe e registrazione si escludono a vicenda; e non va
+passata alla WSL con `usbipd attach`.
 
 ## File e varianti
 
@@ -73,18 +68,15 @@ python3 scripts/import_lab_calibration.py --handeye <toolkit>/results/handeye_<o
 bash scripts/check_calibration.sh
 ```
 
-Il convertitore scrive `data/calibration/camera_intrinsics.yaml` e `handeye_result.yaml` e stampa i due comandi della TF statica:
-`publish_tf_command` (`lbr_link_0 → camera_link`, con `realsense2_camera`, che aggiunge da sé `camera_link → frame ottico`) e
-`publish_tf_command_optical` (`lbr_link_0 → camera_color_optical_frame`, col ponte da Windows, che non pubblica `camera_link`).
+Il convertitore scrive `data/calibration/camera_intrinsics.yaml` e `handeye_result.yaml` e stampa il comando della TF statica da
+lasciare acceso: `publish_tf_command_optical` (`lbr_link_0 → camera_color_optical_frame`: il ponte non pubblica `camera_link`).
 La calibrazione è marcata "verificata" solo se la verifica del laboratorio è GOOD ed entro le soglie del progetto; altrimenti la
 pipeline la rifiuta.
 
-**Dove si lancia il toolkit.**
-- **Portatile Ubuntu del laboratorio:** la procedura guidata `handeye_oneclick.sh` è fatta per quello. Apre le finestre con
-  `gnome-terminal`, usa il dominio ROS predefinito e il kit installato in `~/medrob_students`.
-- **Nel nostro container:** quegli elementi non ci sono, quindi si usano gli script passo per passo del
-  [TUTORIAL](../../third_party/iiwa_d456_calibration/TUTORIAL.md) (`camera_check.py`, `board_view.py`, `handeye_collect.py`,
-  `handeye_solve.py`, `handeye_verify.py`), dopo:
+**Dove si lancia il toolkit:** nel nostro container, con gli script passo per passo del
+[TUTORIAL](../../third_party/iiwa_d456_calibration/TUTORIAL.md) (`camera_check.py`, `board_view.py`, `handeye_collect.py`,
+`handeye_solve.py`, `handeye_verify.py`). La procedura guidata `handeye_oneclick.sh` vuole un PC Ubuntu con il kit installato
+(branch `pc-linux`). Prima:
 
 ```bash
 source scripts/robot_env.sh                              # lbr-stack del progetto (LBR_WS) e dominio ROS 30, come il driver
@@ -102,7 +94,7 @@ si rifà la mano-occhio. Non serve rifarla se si smonta la scacchiera o si cambi
 
 **Attenzione alla risoluzione e alla distorsione.** La calibrazione usa il colore **grezzo a 1280×720** con le intrinseche di
 fabbrica (distorsione non nulla). Il controllo dal vivo della pipeline confronta `CameraInfo` e risoluzione con questi file e
-pretende un flusso **rettificato**: con il ponte a 640x480 o con `realsense2_camera` non rettificato si ferma. È il punto ancora
+pretende un flusso **rettificato**: con il ponte (640x480, non rettificato) si ferma. È il punto ancora
 aperto (vedi Stato).
 
 ### La mano-occhio e le modalità del robot
@@ -152,7 +144,6 @@ bash scripts/check_camera.sh                                             # conta
   da `check_calibration.sh` (tutto OK); il comando della TF per `camera_link` coincide con quello del laboratorio. Test in
   `tests/test_import_lab_calibration.py`.
 - **Da fare:** il flusso dal vivo deve corrispondere alla calibrazione: colore 1280×720 **rettificato** con la profondità allineata
-  e un `CameraInfo` coerente. Né il ponte (640x480, intrinseche di fabbrica, nessuna rettifica) né `realsense2_camera` così
-  com'è lo forniscono: finché manca, la pipeline calibrata dal vivo si ferma al controllo di coerenza. Le strade possibili sono
+  e un `CameraInfo` coerente. Il ponte (640x480, intrinseche di fabbrica, nessuna rettifica) non lo fornisce: finché manca, la pipeline calibrata dal vivo si ferma al controllo di coerenza. Le strade possibili sono
   rettificare il flusso (per esempio con `image_proc`) oppure far correggere la distorsione alla pipeline, come fa il toolkit
   del laboratorio: è una scelta da fare.

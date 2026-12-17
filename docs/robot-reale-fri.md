@@ -96,7 +96,8 @@ Il PC ha già una scheda Ethernet integrata (Intel I219-V, ora scollegata). Evit
    (o una regola mirata sulla porta). Senza, il driver aspetta per sempre con `Awaiting robot heartbeat`.
 4. Nella WSL `ip -br addr` deve mostrare `192.168.10.11`; `ping -c 3 192.168.10.10`.
 
-Se nessuna delle due funziona, resta un portatile Ubuntu 22.04 nativo (è dove il laboratorio ha provato il kit).
+In uso dal 16 dicembre 2026: **Via B** (provata: 100 pacchetti FRI/s, driver + LBRServer in T1). Se nessuna delle due funziona,
+resta un PC con Ubuntu 22.04 nativo: branch `pc-linux` del repository.
 
 ## 5. Installare e provare senza robot
 

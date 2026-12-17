@@ -5,13 +5,16 @@ l'installazione: [guida del laboratorio](guida/README.md).
 
 ## 1. Il quadro: cinque ambienti, ognuno con un motivo
 
+Questo branch (`windows-wsl`) è per un **portatile Windows con WSL2**: camera e Ollama su Windows, container nella WSL.
+Per un PC con Ubuntu c'è il branch `pc-linux`.
+
 | Ambiente | Dove | Contiene | Definito da |
 |---|---|---|---|
-| **Immagine Docker del progetto** | PC Ubuntu del laboratorio o portatile Windows (WSL2) | Ubuntu 22.04, ROS 2 Humble, pipeline reale, SAM 3 (CPU), PyBullet, client GraspGen, strumenti per robot e camera | `docker/Dockerfile`, `docker/requirements-container.txt` |
+| **Immagine Docker del progetto** | portatile Windows, dentro la WSL2 | Ubuntu 22.04, ROS 2 Humble, pipeline reale, SAM 3 (CPU), PyBullet, client GraspGen, strumenti per robot e camera | `docker/Dockerfile`, `docker/requirements-container.txt` |
 | **Workspace ROS 2 del robot** | dentro il progetto (`ROS2_workspace/`), compilato **nel container** | lbr-stack con FRI 1.16 e il kit del laboratorio | `ros2/workspace.repos`, `scripts/ros2_setup.sh` |
 | **Python di Windows** (solo portatile) | Windows: venv in `%USERPROFILE%\.venvs\realsense` | `pyrealsense2`, OpenCV, numpy: legge la camera con i driver di Windows | `requirements-calibration.txt` |
 | **Immagine GraspGen** | PC con GPU NVIDIA | GraspGen ufficiale, CUDA 12.1, torch 2.1 | `docker/graspgen-runtime.Dockerfile`, `scripts/graspgen_demos.sh` |
-| **Ollama** | host (PC del laboratorio) o Windows | Qwen 3.5 4B / 9B | `scripts/run_ollama.sh` |
+| **Ollama** | Windows (Ollama per Windows) | Qwen 3.5 4B / 9B | variabili d'ambiente di Windows ([guida, Ollama](guida/01-ollama.md)) |
 
 Gli ambienti sono separati **apposta**, quando le versioni delle librerie si escludono a vicenda. Due esempi: SAM 3 vuole
 torch 2.14 e transformers 5.2, GraspGen torch 2.1 e transformers 4.46. Comunicano attraverso protocolli semplici: TCP/ZeroMQ, HTTP,
@@ -21,7 +24,6 @@ topic ROS 2 e file.
 
 | PC | Serve |
 |---|---|
-| **Ubuntu 22.04 o 24.04 nativo** | Docker Engine (`docker` senza sudo: utente nel gruppo `docker`), git |
 | **Windows 11 + WSL2** | WSL2 con Ubuntu (su questo portatile 24.04), Docker Engine **dentro la WSL** (qui 29.9), git nella WSL; per la camera un Python per Windows (python.org o `winget install Python.Python.3.12`) e facoltativamente `usbipd-win` e l'SDK RealSense |
 | **PC con GPU** (GraspGen) | Linux x86_64, driver NVIDIA compatibile con CUDA 12.1 (serie 525 o successiva), Docker con NVIDIA Container Toolkit |
 
@@ -44,10 +46,9 @@ bash scripts/docker_shell.sh build        # immagine "surgical-robotics" con il 
 
 ```bash
 bash scripts/docker_shell.sh                       # crea il container "surgical_ros2" ed entra
-USB_DEVICES=1 bash scripts/docker_shell.sh         # su Ubuntu nativo con la camera collegata al PC: passa anche USB e video
 ```
 
-Le volte successive lo stesso comando riapre il container. Le opzioni di creazione (rete, memoria condivisa, USB) si scelgono
+Le volte successive lo stesso comando riapre il container. Le opzioni di creazione (rete, memoria condivisa, finestre) si scelgono
 **solo** alla creazione: per cambiarle `docker rm surgical_ros2` e di nuovo `docker_shell.sh`. Non si perde nulla, perché il
 progetto sta sull'host.
 
@@ -73,9 +74,8 @@ a `facebook/sam3`.
 
 ### 3.5 Ollama
 
-- PC del laboratorio: Ollama "del progetto" in `.local/ollama/`, avviato con `bash scripts/run_ollama.sh`; poi `ollama pull qwen3.5:4b`
-  (e `qwen3.5:9b`).
-- Portatile Windows: Ollama per Windows, con `OLLAMA_HOST=0.0.0.0` perché il container lo raggiunga.
+Ollama per Windows (da ollama.com), poi in PowerShell `ollama pull qwen3.5:4b` (e `qwen3.5:9b`). Con la rete WSL mirrored il
+container lo trova su `127.0.0.1:11434`; con la rete NAT serve la variabile di Windows `OLLAMA_HOST=0.0.0.0`.
 
 ### 3.6 Solo portatile Windows: Python per la camera
 
@@ -99,7 +99,7 @@ Dettagli in [docs/graspgen.md](graspgen.md).
 
 ```bash
 python3 -m unittest discover -s tests          # nel container: nessun dispositivo, nessuna rete
-python3 scripts/check_connections.py           # WSL o host: collegamenti di camera e robot
+python3 scripts/check_connections.py           # nella WSL: collegamenti di camera e robot
 bash scripts/check_all.sh --llm-model qwen3.5:4b   # nel container: servizi, calibrazione, robot, camera
 ```
 
@@ -118,7 +118,7 @@ submodule rimanda con un percorso relativo alla cartella `.git` del progetto pri
 |---|---|---|
 | ROS 2 | pacchetti **ufficiali** apt di Humble per Ubuntu 22.04, la piattaforma di riferimento ("Tier 1") di Humble | ROS ricompilato dalla comunità su conda-forge: versioni in ritardo, non tutti i pacchetti (ros2_control, MoveIt, realsense2_camera) |
 | Codice C++ compilato da noi (lbr-stack) | stesso compilatore e stessa libstdc++ dei pacchetti ROS di apt | compilatori di conda-forge mescolati a librerie di sistema: errori di ABI e di link difficili da capire |
-| Stessi strumenti su PC diversi | identico su Ubuntu nativo e su WSL2 | da rifare a mano su ogni macchina |
+| Stessi strumenti su PC diversi | identico su ogni PC con Docker (anche Ubuntu nativo: branch `pc-linux`) | da rifare a mano su ogni macchina |
 | Riproducibilità | Dockerfile + impronta della base + blocco pip: si ricostruisce uguale | `environment.yml` aiuta, ma i pacchetti di sistema restano fuori |
 | Isolamento | non tocca il sistema dell'host | ambienti isolati, ma ROS deve convivere con il sistema |
 | Costi | immagine grande (vedi sezione 6); finestre, USB e rete vanno passate con opzioni | nessun livello in più |
@@ -217,8 +217,7 @@ Per aggiornare un pacchetto:
 | `--network host` | FRI usa UDP 30200 verso il controller: la scheda con 192.168.10.11 deve essere quella dell'host. Usano la stessa rete anche il ponte della camera (porta 50551), Ollama (11434) e il tunnel di GraspGen (5556) |
 | `--ipc host` | le immagini della camera viaggiano su DDS con memoria condivisa; il `/dev/shm` predefinito del container (64 MB) è piccolo per immagini grandi e Fast DDS segnalava "SHM Transport not supported" |
 | `-v <progetto>:/workspace` | il codice e i risultati restano sull'host: il container si ricrea senza perdere nulla |
-| WSLg o X11 | finestre di RViz, del kit e della calibrazione sullo schermo dell'host |
-| `USB_DEVICES=1` (facoltativa) | `-v /dev:/dev` e le regole per i dispositivi video (81) e USB (189): la RealSense e gli adattatori USB collegati al PC Linux |
+| WSLg (`/mnt/wslg`, `WAYLAND_DISPLAY`, `DISPLAY`) | finestre di RViz, del kit e della calibrazione sullo schermo di Windows |
 | `HF_HOME=/workspace/.cache/huggingface` | i pesi scaricati da Hugging Face stanno nel progetto e sopravvivono quando il container viene ricreato |
 
 ### 4.14 GraspGen in un'immagine separata

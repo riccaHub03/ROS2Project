@@ -25,20 +25,19 @@ controller KUKA (app LBRServer sulla smartPAD) ──► robot
 
 ### Rete: dove deve comparire 192.168.10.11
 
-Il container usa `--network host`, quindi vede le schede della WSL o del Linux nativo. L'IP deve stare **lì**, non solo in Windows.
+Il container usa `--network host`, quindi vede le schede della WSL. L'IP deve arrivare **lì**, non solo in Windows.
 
 | PC | Come | Dettagli |
 |---|---|---|
-| **Ubuntu nativo** (laboratorio) | scheda Ethernet con IP fisso | `sudo ip addr add 192.168.10.11/24 dev <scheda>`; se `ufw` è attivo: `sudo ufw allow in from 192.168.10.10 to any port 30200 proto udp` |
-| **Windows + WSL, Via A** | adattatore **USB-Ethernet** passato alla WSL | PowerShell amministratore: `usbipd bind --busid <id>`, `usbipd attach --wsl --busid <id>`; nella WSL `sudo ip addr add 192.168.10.11/24 dev <ethX> && sudo ip link set <ethX> up`. Chip supportati dal kernel della WSL: ASIX (AX88179/AX88772), CDC-ECM/NCM, Realtek in modo ECM; **non** Realtek RTL8152/8153 nativi |
-| **Windows + WSL, Via B** | scheda del PC + rete WSL **mirrored** | `C:\Users\<utente>\.wslconfig` con `[wsl2]` e `networkingMode=mirrored`, poi `wsl --shutdown`; IP fisso 192.168.10.11 sulla scheda Ethernet di Windows; firewall Hyper-V aperto per UDP 30200 |
+| **Via A** | adattatore **USB-Ethernet** passato alla WSL | PowerShell amministratore: `usbipd bind --busid <id>`, `usbipd attach --wsl --busid <id>`; nella WSL `sudo ip addr add 192.168.10.11/24 dev <ethX> && sudo ip link set <ethX> up`. Chip supportati dal kernel della WSL: ASIX (AX88179/AX88772), CDC-ECM/NCM, Realtek in modo ECM; **non** Realtek RTL8152/8153 nativi |
+| **Via B (in uso)** | scheda del PC + rete WSL **mirrored** | `C:\Users\<utente>\.wslconfig` con `[wsl2]` e `networkingMode=mirrored`, poi `wsl --shutdown`; IP fisso 192.168.10.11 sulla scheda Ethernet di Windows; firewall Hyper-V aperto per UDP 30200 |
 
 Con la rete WSL **NAT** (quella predefinita) e l'IP solo su Windows, i pacchetti del controller si fermano a Windows e il driver
 non li riceve mai. È uno dei modi di ottenere l'errore della foto qui sotto. Dettagli in [docs/robot-reale-fri.md](../robot-reale-fri.md).
 
 ## Avvio: sempre driver prima, LBRServer dopo
 
-1. Collegamento: `python3 scripts/check_connections.py robot` (WSL o host) e `ping 192.168.10.10`.
+1. Collegamento: `python3 scripts/check_connections.py robot` (WSL) e `ping 192.168.10.10`.
 2. Driver, nel container: `source scripts/robot_env.sh` e poi
    `ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7`.
    Stampa `Awaiting robot heartbeat` finché LBRServer non parte.
@@ -78,7 +77,7 @@ Quindi anche i programmi che **non muovono** il robot, ma leggono la sua posa, i
 
 | File | Dove si lancia | Funzione | Varianti e opzioni (predefinito) |
 |---|---|---|---|
-| `scripts/check_connections.py robot` | WSL o host (anche container) | **collegamento**: rete WSL (NAT/mirrored), IP 192.168.10.11 e cavo, schede di Windows, adattatori USB in `usbipd`, firewall Hyper-V, `ping` del controller, porta 30200 | `--robot-ip` · `--pc-ip` |
+| `scripts/check_connections.py robot` | WSL (nel container senza i controlli lato Windows) | **collegamento**: rete WSL (NAT/mirrored), IP 192.168.10.11 e cavo, schede di Windows, adattatori USB in `usbipd`, firewall Hyper-V, `ping` del controller, porta 30200 | `--robot-ip` · `--pc-ip` |
 | `scripts/check_connections.py fri-listen` | dove dovrebbe girare il driver, **driver spento** | ascolta i pacchetti FRI del controller mentre si avvia LBRServer: dimostra che rete e firewall li lasciano passare | `--seconds` (**30**) |
 | `scripts/ros2_setup.sh` | container, una volta (10–20 min) | clona e compila lbr-stack **FRI 1.16** in `ROS2_workspace/` e il kit del laboratorio | `JOBS=2` meno compilazioni in parallelo · `SKIP_ROSDEP=1` |
 | `scripts/robot_env.sh` | container, **in ogni terminale** (`source`) | carica ROS 2 Humble, lbr-stack, kit, profilo DDS e `ROS_DOMAIN_ID=30` | `LBR_WS=…` per un altro workspace; `ROS_DOMAIN_ID` già impostato viene rispettato |
@@ -108,7 +107,7 @@ Quindi anche i programmi che **non muovono** il robot, ma leggono la sua posa, i
 ## Verifica, un livello alla volta
 
 ```bash
-python3 scripts/check_connections.py robot          # 1. cavo, IP, rete WSL, firewall, ping (WSL o host)
+python3 scripts/check_connections.py robot          # 1. cavo, IP, rete WSL, firewall, ping (WSL)
 python3 scripts/check_connections.py fri-listen     # 2. driver SPENTO: avvia LBRServer e guarda se arrivano i pacchetti FRI
 source scripts/robot_env.sh                          # 3. nel container: driver, poi LBRServer, poi
 bash scripts/check_robot.sh                          #    versione FRI, giunti, sessione, modalità (in T1: tasti premuti)
@@ -133,7 +132,7 @@ Cause possibili e come distinguerle:
 | driver spento o avviato **dopo** LBRServer | nessuna riga `Awaiting robot heartbeat` prima di avviare LBRServer | driver prima, LBRServer dopo |
 | driver rimasto nello **stato vecchio** di una sessione precedente | era già acceso da una prova prima; `fri-listen` (a driver spento) vede i pacchetti | Ctrl-C sul driver, riavviarlo, poi LBRServer |
 | versione FRI diversa | `check_robot.sh`: "driver: versione FRI" FAIL | `bash scripts/ros2_setup.sh` (porta a 1.16) |
-| risposte in ritardo (PC carico, macchina virtuale) | `fri-listen` vede i pacchetti, il driver li riceve, ma la qualità non arriva a GOOD | **da verificare**: chiudere i programmi pesanti, provare sul PC Ubuntu del laboratorio |
+| risposte in ritardo (PC carico, macchina virtuale) | `fri-listen` vede i pacchetti, il driver li riceve, ma la qualità non arriva a GOOD | **da verificare**: chiudere i programmi pesanti; in alternativa un PC Ubuntu (branch `pc-linux`) |
 
 ### Altri sintomi
 
@@ -162,4 +161,4 @@ Cause possibili e come distinguerle:
   il workspace ricompilato; con l'hardware finto tutti i controller sono attivi e i giunti arrivano a 100 Hz. **Da rifare in
   laboratorio:** `check_robot.sh` e `move_demo.py --scale 0.3` sul robot vero nel nuovo container.
 - Su un PC Ubuntu nativo (con Docker) la stessa catena, la camera e la calibrazione mano-occhio del laboratorio hanno funzionato:
-  i problemi del portatile vengono dal tratto Windows → WSL → container, non dal codice.
+  i problemi del portatile vengono dal tratto Windows → WSL → container, non dal codice (branch `pc-linux`).

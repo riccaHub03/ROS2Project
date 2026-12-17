@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Verifica dei COLLEGAMENTI fisici prima di una sessione: camera RealSense (USB) e KUKA (Ethernet, FRI).
 
-Lavora sotto ROS e prima del container: guarda Windows (se c'e'), la WSL o il Linux nativo, i cavi, gli indirizzi e la porta
-FRI. Non muove nulla, non serve ROS, solo la libreria standard di Python. Si lancia dove arriva la rete del robot: nella WSL
-(o nel container, che usa la rete dell'host) oppure sul PC Ubuntu del laboratorio. Dove non c'e' Windows i controlli lato
-Windows vengono saltati.
+Lavora sotto ROS e prima del container: guarda Windows, la WSL, i cavi, gli indirizzi e la porta FRI. Non muove nulla, non
+serve ROS, solo la libreria standard di Python. Si lancia nella WSL (vede anche Windows); nel container, che usa la rete della
+WSL, i controlli lato Windows vengono saltati.
 
   python3 scripts/check_connections.py                    # camera + robot
   python3 scripts/check_connections.py camera --probe     # anche la diagnosi della RealSense (apre la camera ~15 s)
@@ -83,7 +82,7 @@ def usbipd_devices() -> list[dict] | None:
 
 
 def wsl_mode() -> str | None:
-    """'nat' / 'mirrored' nella WSL, None su un Linux nativo."""
+    """'nat' / 'mirrored' nella WSL, None fuori dalla WSL."""
     if "microsoft" not in Path("/proc/version").read_text(errors="ignore").lower():
         return None
     out = run(["wslinfo", "--networking-mode"])       # non esiste nel container: la modalita' non si puo' leggere da li'
@@ -179,7 +178,7 @@ def probe_camera(seen_by_linux: bool) -> None:
 def check_robot(args) -> None:
     print("\n=== KUKA (Ethernet, FRI) ===")
     mode = wsl_mode()
-    add(INFO, "sistema", "Linux nativo" if mode is None else f"WSL, rete '{mode}'")
+    add(INFO, "sistema", "non e' la WSL" if mode is None else f"WSL, rete '{mode}'")
     addrs = ipv4_by_interface()
     mine = [i for i, a in addrs.items() if any(x.startswith(args.pc_ip + "/") for x in a)]
     clash = [f"{i} {x}" for i, a in addrs.items() for x in a if x.startswith("192.168.10.") and i not in mine]
@@ -224,11 +223,6 @@ def check_robot(args) -> None:
                     f"PowerShell amministratore: usbipd bind --busid {d['busid']}; usbipd attach --wsl --busid {d['busid']}")
         if mode == "mirrored":
             check_hyperv_firewall()
-    elif mode is None:
-        ufw = (run(["systemctl", "is-active", "ufw"]) or "").strip()
-        if ufw == "active":
-            add(WARN, "firewall ufw attivo", "puo' bloccare FRI (UDP 30200 in ingresso)",
-                f"sudo ufw allow in from {args.robot_ip} to any port {FRI_PORT} proto udp")
     ping = run(["ping", "-c", "3", "-W", "1", args.robot_ip], timeout=10) or ""
     got = re.search(r"(\d+) (?:packets )?received", ping)
     alive = bool(got and int(got[1]) > 0)
@@ -307,7 +301,7 @@ def main() -> int:
     ap.add_argument("--out", default=str(ROOT / "data/outputs/checks_connections.json"))
     args = ap.parse_args()
     if not windows() and args.group != "fri-listen":
-        add(INFO, "Windows", "non raggiungibile da qui (container o Linux nativo): i controlli lato Windows sono saltati")
+        add(INFO, "Windows", "non raggiungibile da qui (container): i controlli lato Windows sono saltati, lanciali nella WSL")
     if args.group in ("all", "camera"):
         check_camera(args)
     if args.group in ("all", "robot"):

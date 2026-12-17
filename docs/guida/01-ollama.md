@@ -22,13 +22,10 @@ Il nome dello strumento scelto da `plan` è anche il **prompt di testo di SAM 3*
 | Revisione | API nativa: `POST /api/chat` con `format` = **schema JSON** (la risposta è sempre ben formata), `think`, immagine in base64 |
 | Controlli | `GET /api/tags` (elenco dei modelli installati) |
 
-Due installazioni possibili:
-
-- **PC del laboratorio:** Ollama "del progetto", in `.local/ollama/` (binario e modelli dentro la cartella del progetto, niente
-  installazione di sistema). Si avvia in un terminale dedicato con `bash scripts/run_ollama.sh` e risponde su `127.0.0.1:11434`.
-- **Portatile Windows + WSL:** Ollama per Windows. Dal container lo si raggiunge all'IP dell'host Windows visto dalla WSL
-  (`172.19.128.1` su questo PC; si legge con `ip route | grep default` nella WSL). Ollama per Windows ascolta solo su
-  `127.0.0.1` finché non si imposta la variabile di Windows `OLLAMA_HOST=0.0.0.0`.
+Si usa **Ollama per Windows**, acceso dal menu Start. Con la rete WSL **mirrored** il suo `127.0.0.1:11434` è lo stesso della WSL e
+del container. Con la rete NAT invece Windows si raggiunge all'IP visto dalla WSL (`172.19.128.1` su questo PC; si legge con
+`ip route | grep default` nella WSL), e Ollama per Windows va aperto con la variabile di Windows `OLLAMA_HOST=0.0.0.0`, perché
+altrimenti ascolta solo su `127.0.0.1`.
 
 **Come la pipeline trova Ollama**, in ordine: `--ollama-url` → variabile `OLLAMA_HOST` → `localhost` → `127.0.0.1` →
 `172.19.128.1`. Il primo che risponde vince.
@@ -37,7 +34,7 @@ Due installazioni possibili:
 
 | File | Dove si lancia | Funzione | Varianti e opzioni (predefinito) |
 |---|---|---|---|
-| `scripts/run_ollama.sh` | host del PC del laboratorio, terminale dedicato da lasciare aperto | avvia l'Ollama del progetto su `127.0.0.1:11434` | nessuna opzione; le scelte sono nelle variabili (vedi sotto) |
+| Ollama per Windows | Windows, menu Start | serve Qwen su `127.0.0.1:11434` | variabili d'ambiente di Windows (vedi sotto); `ollama pull qwen3.5:4b` in PowerShell |
 | `run_pipeline_real.py` | container | tutta la pipeline | `--llm-model M` modello per piano **e** revisione · `--refine-model M` modello diverso solo per la revisione · `--require-llm` niente ripiego se Qwen non risponde · `--llm-timeout S` attesa del piano (**12 s**) · `--ollama-url URL` · `--expected-keyword K` rifiuta un piano con un altro strumento · `--no-refine` salta la revisione · `--refine-votes 1\|2` (**2**) · `--refine-no-image` · `--refine-thinking` · `--refine-timeout S` (**180 s**) · `--refine-rules FILE` |
 | `pipeline/plan.py` | container: `python3 -m pipeline.plan` | solo lo stadio `plan` | `--instruction "…"` · `--model M` (**`qwen2.5:3b`**, vedi avvertenza) · `--tool NOME` forza lo strumento · `--offline` parser a parole chiave, senza Qwen · `--ollama-url` |
 | `pipeline/real/refine.py` | container: `python3 -m pipeline.real.refine` | solo lo stadio `refine` | `--llm-model` (**`qwen3.5:9b`**) · `--votes` · `--no-image` · `--thinking` · `--timeout` · `--max-blade` (**0,30**) · `--max-handle` (**0,40**) · `--margin` (**0,03**) · `--no-shape-hints` · `--rules` |
@@ -47,7 +44,6 @@ Due installazioni possibili:
 ### Comandi tipici
 
 ```bash
-bash scripts/run_ollama.sh                                     # PC del laboratorio, terminale dedicato
 bash scripts/check_services.sh --llm-model qwen3.5:4b          # nel container
 python3 run_pipeline_real.py ... --llm-model qwen3.5:4b --require-llm --llm-timeout 90           # stesso modello per tutto
 python3 run_pipeline_real.py ... --llm-model qwen3.5:4b --refine-model qwen3.5:9b --require-llm  # piano veloce, revisione accurata
@@ -62,10 +58,9 @@ python3 run_pipeline_real.py ... --llm-model qwen3.5:4b --refine-model qwen3.5:9
 | `--llm-timeout` | **90** in laboratorio (predefinito 12) | il primo caricamento di un modello "freddo" richiede 15–60 s; con 12 s il piano scade alla prima chiamata |
 | `--refine-votes` | 2 | la domanda si ripete con l'asse invertito e i voti si sommano fetta per fetta: corregge le etichette sbagliate isolate |
 | Risposta | schema JSON | un modello da 4–9B sbaglia i numeri e il formato; con lo schema la risposta è sempre valida e il codice cerca la suddivisione coerente più vicina ([docs/segmentation-llm.md](../segmentation-llm.md)) |
-| `OLLAMA_KEEP_ALIVE=0` | in `run_ollama.sh` | Qwen libera la RAM subito dopo la risposta, prima che SAM 3 carichi i suoi pesi sulla CPU |
-| `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1` | in `run_ollama.sh` | un solo modello e una sola richiesta alla volta: memoria prevedibile |
-| `CUDA_VISIBLE_DEVICES=-1` | in `run_ollama.sh` | Ollama sulla CPU: la GPU resta a SAM 3 e GraspGen |
-| `OLLAMA_HOST=127.0.0.1:11434` | in `run_ollama.sh` | il servizio non è esposto sulla rete del laboratorio |
+| `OLLAMA_KEEP_ALIVE=0` | variabile di Windows (`setx OLLAMA_KEEP_ALIVE 0` in PowerShell, poi riavviare Ollama) | Qwen libera la RAM subito dopo la risposta, prima che SAM 3 carichi i suoi pesi sulla CPU |
+| `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1` | variabili di Windows, come sopra | un solo modello e una sola richiesta alla volta: memoria prevedibile |
+| `OLLAMA_HOST` | non impostata con la rete mirrored; `0.0.0.0` solo con la rete NAT | con mirrored il servizio resta su `127.0.0.1`, non esposto sulla rete del laboratorio |
 
 > **Avvertenza sui modelli predefiniti.** Se non si passa `--llm-model`, il piano usa `qwen2.5:3b`, la revisione `qwen3.5:9b` e
 > `check_services.sh` controlla `qwen3.5:9b`: tre modelli diversi, e il primo di solito non è installato. **Passare sempre
@@ -84,12 +79,12 @@ bash scripts/check_services.sh --llm-model qwen3.5:4b
 
 | Sintomo | Causa | Rimedio |
 |---|---|---|
-| `Ollama: nessun server risponde` | servizio spento, oppure URL sbagliato dal container | avviare `run_ollama.sh` (o Ollama per Windows con `OLLAMA_HOST=0.0.0.0`); `--ollama-url http://<host>:11434/v1/chat/completions` |
-| `modello assente` | modello non scaricato in *quell'* Ollama (quello del progetto e quello di Windows hanno modelli separati) | `ollama pull <modello>` nell'Ollama che si usa |
+| `Ollama: nessun server risponde` | servizio spento, oppure URL sbagliato dal container | avviare Ollama per Windows (con rete NAT: `OLLAMA_HOST=0.0.0.0`); `--ollama-url http://<host>:11434/v1/chat/completions` |
+| `modello assente` | modello non scaricato in Ollama per Windows | `ollama pull <modello>` in PowerShell |
 | il piano scade al primo tentativo | modello freddo, `--llm-timeout` 12 s | `--llm-timeout 90` |
 | la revisione risponde HTTP 400 | la build di Ollama o il modello non accetta immagini | `--refine-no-image` |
 | piano "riuscito" ma con lo strumento sbagliato | ripiego sul parser senza `--require-llm` | `--require-llm`, e `--expected-keyword` nelle prove ripetute |
-| memoria esaurita quando parte SAM 3 | Qwen ancora caricato | usare `run_ollama.sh` (keep-alive 0) o, con Ollama per Windows, `OLLAMA_KEEP_ALIVE=0` |
+| memoria esaurita quando parte SAM 3 | Qwen ancora caricato | `OLLAMA_KEEP_ALIVE=0` nelle variabili di Windows, poi riavviare Ollama |
 
 ## Stato
 
