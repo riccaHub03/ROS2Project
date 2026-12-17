@@ -36,8 +36,11 @@ def main():
         if not entry.rfilename.endswith(".safetensors"):
             continue
         weight = DESTINATION / entry.rfilename
+        sha = hashlib.sha256()  # hashlib.file_digest needs Python 3.11; the container has 3.10
         with weight.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            for chunk in iter(lambda: stream.read(1 << 20), b""):
+                sha.update(chunk)
+        digest = sha.hexdigest()
         lfs = entry.lfs
         expected = lfs.get("sha256") if isinstance(lfs, dict) else getattr(lfs, "sha256", None)
         if not expected or digest != expected:
