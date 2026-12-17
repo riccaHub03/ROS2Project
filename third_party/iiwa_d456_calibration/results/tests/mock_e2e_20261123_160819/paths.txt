@@ -1,2 +1,0 @@
-collection: /home/siqin/ros2_workspaces/humble/medical_semantic_instrument_sorting/realrobot/calibration/results/tests/mock_e2e_20261123_160819/handeye_20261123_160844
-solve: /home/siqin/ros2_workspaces/humble/medical_semantic_instrument_sorting/realrobot/calibration/results/tests/mock_e2e_20261123_160819/handeye_20261123_160844/solve_20261123_161003

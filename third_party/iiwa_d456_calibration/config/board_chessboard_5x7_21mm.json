@@ -1,9 +1,0 @@
-{
- "squares_x": 5,
- "squares_y": 7,
- "square_m": 0.02145,
- "marker_m": 0.0,
- "dictionary": "none",
- "paper": "3D-printed plate on the flange: 5 x 7 squares, 4 x 6 inner corners, all four corner squares black (no colour cue for a half turn), printed side towards the arm, one screw through a tab into the flange face. Designed with 21 mm squares (file name); the print is about 2 % larger: 21.45 mm, found with the robot on 2026-12-03 (scripts/square_scan.py on the first collection: pixel RMS 0.62 px at 21.0 mm, 0.29 px at 21.45 mm). Ruler check: the 7-square side of the pattern is about 150 mm (147 mm if the squares were 21.0 mm).",
- "kind": "chessboard"
-}

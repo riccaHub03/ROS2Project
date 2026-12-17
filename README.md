@@ -4,161 +4,39 @@ Una frase dell'operatore ("passami le pinze dal vassoio 2 al vassoio 1") diventa
 
 ```
 frase ──Qwen (Ollama)──> piano
-camera RealSense ──> immagine + profondità ──SAM 3──> maschera ──Qwen + regole .md──> zona di presa
-                         └──calibrazione camera/mano-occhio──> nuvola di punti nel frame della base
-nuvola ──GraspGen (PC con CUDA)──> prese ──PyBullet (IK, limiti, collisioni)──> percorso dei giunti validato
-percorso ──MOVE da terminale──> lbr-stack FRI 1.16 ──> KUKA iiwa 7
+camera RealSense D456 ──> immagine + profondità ──SAM 3──> maschera ──Qwen──> zona di presa
+nuvola di punti ──GraspGen (PC con CUDA)──> prese ──PyBullet──> percorso validato ──FRI 1.16──> KUKA iiwa 7
 ```
 
-Il repository contiene **solo la pipeline reale**: la vecchia simulazione grafica, il sistema ROS 2 simulato e il controllo manuale sono
-stati rimossi. PyBullet resta perché è dove si verifica il percorso (IK, collisioni) **prima** di mandarlo al robot.
+## Due versioni, alla pari: scegli quella del tuo PC
 
-> **Stato.** Ogni stadio è scritto e provato da solo: su una registrazione della RealSense del laboratorio e, per il robot, sull'hardware
-> finto di lbr-stack. La catena completa con camera, robot e GraspGen veri **non è ancora stata provata**. Vedi "Cosa è verificato".
+Il codice sta nei due branch qui sotto. Questo branch (`main`) è solo l'indice.
 
-## 1. Hardware e servizi
-
-| Cosa | Dove | Come si collega |
+| | [`windows-wsl`](https://github.com/riccaHub03/ROS2Project/tree/windows-wsl) | [`linux-native`](https://github.com/riccaHub03/ROS2Project/tree/linux-native) |
 |---|---|---|
-| KUKA LBR iiwa 7 R800, controller con **FRI 1.16** | laboratorio | Ethernet (porta X66) → PC `192.168.10.11/24`, controller `192.168.10.10`, FRI su UDP 30200. Su WSL2: adattatore USB-Ethernet con `usbipd` oppure rete "mirrored" ([docs/robot-reale-fri.md](docs/robot-reale-fri.md)) |
-| Camera Intel RealSense D456 | sopra il tavolo | USB (in WSL con `usbipd`) o dal Python di Windows con `scripts/realsense_bridge.py` ([docs/realsense.md](docs/realsense.md)) |
-| Pinza Robotiq 2F-140 | flangia | **non comandata**: la pipeline si ferma e chiede all'operatore di aprirla/chiuderla |
-| Ollama con Qwen 3.5 (4B o 9B) | il tuo PC (Windows) | HTTP `:11434`; dal container `http://172.19.128.1:11434` |
-| Server GraspGen | PC del collaboratore con CUDA | ZMQ `127.0.0.1:5556` via tunnel SSH ([docs/graspgen.md](docs/graspgen.md)) |
-| SAM 3 | nel container (CPU) | pesi Hugging Face in cache (`scripts/download_sam3.py`) |
-
-## 2. Installazione (una volta)
-
-Passi completi, versioni e motivazione delle scelte (Docker, Humble, venv, colcon/GCC, utente, versioni fissate):
-**[docs/installazione.md](docs/installazione.md)**.
+| PC | portatile **Windows 11 con WSL2** | PC con **Ubuntu 22.04** installato direttamente |
+| Container ROS 2 | nella WSL, finestre via WSLg | sul PC, finestre X11 |
+| Camera RealSense | su Windows: il Python di Windows la manda al container col ponte TCP 50551 | USB al PC: `realsense2_camera` nel container |
+| Rete del robot (FRI, UDP 30200) | IP sulla scheda di Windows, WSL in rete *mirrored* | IP sulla scheda Ethernet del PC |
+| Ollama (Qwen) | Ollama per Windows | `run_ollama.sh` sul PC |
+| GraspGen | PC con la GPU, tunnel SSH | PC con la GPU, tunnel SSH |
+| Script fuori dal container | `scripts/wsl/`, `scripts/windows/` | `scripts/pc/` |
+| Guida ufficiale (PDF) | [guida Windows + WSL](https://github.com/riccaHub03/ROS2Project/blob/windows-wsl/docs/guida_ufficiale/guida_pipeline.pdf) | [guida PC Linux](https://github.com/riccaHub03/ROS2Project/blob/linux-native/docs/guida_ufficiale/guida_pipeline.pdf) |
 
 ```bash
-git clone --recurse-submodules https://github.com/riccaHub03/ROS2Project.git && cd ROS2Project
-bash scripts/docker_shell.sh build            # immagine ROS 2 Humble + dipendenze, con il tuo UID (circa 8 GB)
-bash scripts/docker_shell.sh                  # entra nel container (progetto in /workspace, rete dell'host)
-# dentro il container:
-bash scripts/ros2_setup.sh                    # lbr-stack FRI 1.16 in ROS2_workspace + kit medrob_iiwa_kit (10-20 min)
-env -u PYTHONPATH python3 -m pipeline.prepare_assets   # URDF iiwa 7 e Robotiq 2F-140 (xacro fissato, non quello di ROS)
-python3 scripts/download_sam3.py              # pesi SAM 3 (serve l'accesso Hugging Face)
+git clone --recurse-submodules -b windows-wsl  https://github.com/riccaHub03/ROS2Project.git   # portatile Windows, nella WSL
+git clone --recurse-submodules -b linux-native https://github.com/riccaHub03/ROS2Project.git   # PC con Ubuntu
 ```
 
-Chi viene dal vecchio container (`container_ROS2_v3`): [passaggio al nuovo](docs/installazione.md#6-dal-vecchio-container-al-nuovo).
+## Cosa hanno in comune
 
-In ogni terminale della pipeline reale: `source scripts/robot_env.sh` (ROS 2 + lbr-stack 1.16 + kit + dominio ROS 30: driver, camera e
-pipeline devono stare nello stesso dominio).
+Le due versioni hanno la stessa pipeline (`pipeline/`, `run_pipeline_real.py`), la stessa configurazione (`config/`), la stessa
+immagine Docker (`docker/`), gli stessi script del container (`scripts/container/`) e del PC con la GPU (`scripts/gpu/`), e gli
+stessi repository esterni in `third_party/`: il kit del laboratorio `medrob-iiwa-kit`, la calibrazione `iiwa-d456-calibration` e
+GraspGen di NVlabs. Cambia solo quello che sta fuori dal container: camera, rete, Ollama, finestre.
 
-## 3. Controlli prima di ogni sessione ("ping" dell'attrezzatura)
+Una correzione alla parte comune va fatta in **tutti e due** i branch (per esempio con `git cherry-pick`).
 
-Prima i **collegamenti fisici**, senza ROS, nella WSL o sull'host del laboratorio: cavi, USB della camera, IP e cavo del robot, rete
-WSL, firewall, ping. Con `fri-listen` (driver spento) si vede se i pacchetti FRI del controller arrivano davvero al PC.
+## Storia
 
-```bash
-python3 scripts/check_connections.py            # oppure: camera [--probe] | robot | fri-listen
-```
-
-Poi, nel container:
-
-```bash
-bash scripts/check_services.sh       # Ollama + modello, SAM 3, server GraspGen, URDF, workspace con FRI 1.16
-bash scripts/check_calibration.sh    # YAML di calibrazione presenti, completi, di buona qualità e coerenti
-bash scripts/check_robot.sh          # IP, ping del controller, driver, joint states, sessione FRI, modalità T1/AUT
-bash scripts/check_camera.sh         # RealSense su USB, topic, un fotogramma RGB-D, coerenza con la calibrazione
-bash scripts/check_all.sh            # tutti, nell'ordine
-```
-
-Ognuno stampa OK / WARN / FAIL con il comando per rimediare, scrive `data/outputs/checks_<gruppo>.json` ed esce con 1 se c'è un FAIL
-(`python3 -m pipeline.real.checks --help` per le opzioni).
-
-## 4. Una sessione, nell'ordine
-
-1. **Robot**: rete pronta, `bash scripts/robot_tmux.sh` (driver + finestra del mirror) oppure solo il driver
-   `ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7`; sulla smartPAD `LBRServer`
-   (10 ms, `192.168.10.11`, `POSITION_CONTROL`, `POSITION`), in **T1** con consenso e Start premuti. `bash scripts/check_robot.sh`.
-   Prova di movimento minima del laboratorio: `python3 third_party/medrob_iiwa_kit/examples/move_demo.py --dry-run`, poi `--scale 0.3`.
-2. **Camera**: `ros2 launch realsense2_camera rs_launch.py align_depth.enable:=true` (o il ponte da Windows). `bash scripts/check_camera.sh`.
-3. **Calibrazione**: si usa quella del laboratorio (toolkit in `third_party/iiwa_d456_calibration`, procedura ufficiale). Quella
-   in uso è del 3/12/2026 e vale finché la camera non viene spostata:
-   ```bash
-   python3 scripts/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json   # -> data/calibration/*.yaml
-   bash scripts/check_calibration.sh
-   ```
-   Il convertitore stampa il comando della TF base→camera da lasciare acceso. Per ricalibrare (camera spostata): gli script del
-   toolkit (scacchiera 5×7 da **21,45 mm** sulla flangia; sul portatile del laboratorio anche la procedura guidata
-   `handeye_oneclick.sh`), poi di nuovo `import_lab_calibration.py` sul suo `handeye.json` + `verify.json`. Dettagli: [guida, camera](docs/guida/02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla).
-4. **Pipeline** (prima senza movimento, poi con):
-   ```bash
-   python3 run_pipeline_real.py --source ros2 --llm-model qwen3.5:9b --require-llm \
-       --intrinsics-yaml data/calibration/camera_intrinsics.yaml --handeye-yaml data/calibration/handeye_result.yaml \
-       --instruction "Passami le pinze emostatiche dal vassoio 2 al vassoio 1" \
-       --simulate-deposit --out-dir data/outputs/prova_01
-   # poi, guardati gli overlay e il video della simulazione:
-   python3 run_pipeline_real.py ... --out-dir data/outputs/prova_01 --from-stage robot --execute-robot --robot-dry-run
-   python3 run_pipeline_real.py ... --out-dir data/outputs/prova_01 --from-stage robot --execute-robot --robot-vmax 0.1
-   ```
-   Lo stadio `robot` chiede di scrivere **`MOVE`**, si ferma a ogni fase della pinza e smette di inviare al primo problema
-   (sessione FRI persa, cambio di modalità, errore di inseguimento > 0,08 rad).
-
-## 5. Gli stadi
-
-| Stadio (`--from-stage` / `--stop-after`) | Modulo | Cosa fa | Uscita |
-|---|---|---|---|
-| `plan` | `pipeline/plan.py` | Qwen trasforma la frase in strumento, vassoio di partenza e di arrivo (`--require-llm`: niente ripiego) | `plan.json` |
-| `capture` | `pipeline/real/capture.py`, `ros_camera.py`, `calibration.py` | un fotogramma RGB-D sincronizzato da ROS 2 (o da una clip registrata), TF della camera e della flangia, confronto con i YAML di calibrazione | `real_capture.json` |
-| `segment` | `pipeline/real/segment.py` | SAM 3 con il nome dello strumento | `real_segmentation.json`, maschera, overlay |
-| `refine` | `pipeline/real/refine.py` | Qwen etichetta 10 fette dello strumento (impugnatura / presa / lama) secondo `config/segmentation_rules.md`; il codice tiene la zona di presa | `real_refinement.json`, overlay ([docs/segmentation-llm.md](docs/segmentation-llm.md)) |
-| `deproject` | `pipeline/real/deproject.py` | maschera + profondità → nuvola nel frame della base | `real_deprojection.json`, `.ply` |
-| `grasp` | `pipeline/grasp.py`, `pipeline/graspgen/` | candidati di presa dal server GraspGen | `grasp.json` |
-| `simulate` | `pipeline/real/simulation_preview.py`, `pipeline/sim/` | IK, limiti e collisioni dell'intero pick-and-place in PyBullet con iiwa 7 e Robotiq; sceglie il primo candidato fattibile | `simulation/graspgen_sim_joint_path.npz`, video |
-| `robot` | `pipeline/real/fri_stream.py` | invia il percorso validato al robot via `/lbr/command/joint_position` (≤ 0,2 rad/s, conferma `MOVE`) | `real_robot_execute.json`, log CSV |
-| `video` | `pipeline/real/evidence_video.py` | video delle evidenze (prompt, SAM 3, refine, prese, movimento) | `.mp4` |
-
-Ogni stadio si lancia anche da solo (`python3 -m pipeline.real.<stadio> --help`) e scrive un report JSON in `--out-dir`.
-
-## 6. Test
-
-```bash
-python3 -m unittest discover -s tests          # nel container; nessun dispositivo, nessuna rete
-```
-
-I test usano dati **reali** del laboratorio in `tests/fixtures/` (un frame RGB-D della RealSense, la maschera di SAM 3, un percorso dei giunti
-validato) e mesh generate al volo. Coprono: piano, cattura da clip, SAM 3 (logica), refine, deproiezione, GraspGen (contro un server finto
-locale), validazione del percorso in PyBullet, esecutore FRI (logica di sicurezza), controlli pre-sessione.
-
-## 7. Cosa è verificato e cosa no
-
-| Verificato | Non ancora |
-|---|---|
-| Catena su una registrazione della RealSense fino a `deproject`, con Qwen 3.5 e SAM 3 | camera dal vivo con la calibrazione |
-| `refine` su pinze, forbici, bisturi (1 frame) | rete WSL2 ↔ controller KUKA |
-| lbr-stack FRI 1.16 compilato nel container; `move_demo.py` e lo stadio `robot` sull'hardware finto | una sessione FRI vera, la pinza reale |
-| Controlli pre-sessione eseguiti senza dispositivi (rispondono FAIL con il rimedio giusto) | GraspGen sul PC del collaboratore |
-
-Limiti da conoscere: la validazione del percorso usa tavolo e vassoi **nominali** (`config/surgical_environment.yaml`), non la scena reale;
-il montaggio della Robotiq sulla flangia non è calibrato; la prima prova va fatta in T1, lenta, con una persona sul pulsante di arresto.
-
-## 8. Struttura
-
-```
-run_pipeline_real.py           entry point della pipeline reale
-pipeline/real/                 stadi reali, camera ROS 2, calibrazione, esecutore FRI, controlli pre-sessione
-pipeline/sim/                  IK, collisioni e validazione del percorso in PyBullet (usati dallo stadio simulate)
-pipeline/graspgen/             client e server GraspGen
-pipeline/common/               report, geometria, visione (SAM 3)
-config/                        scena (surgical_environment.yaml), robot.yaml, graspgen*.yaml, regole del refine
-scripts/                       setup ROS 2, ambiente robot, controlli check_*.sh, calibrazione, RealSense, Ollama, GraspGen
-ros2/workspace.repos           lbr-stack FRI 1.16 (unico workspace ROS 2)
-third_party/medrob_iiwa_kit/   kit del laboratorio (driver, mirror, move_demo) — subtree, non modificato
-third_party/iiwa_d456_calibration/  calibrazione camera/mano-occhio del laboratorio — subtree, non modificato
-third_party/GraspGen/          modello GraspGen ufficiale (submodule, gira sul PC con CUDA)
-tests/, tests/fixtures/        test e dati reali minimi
-docker/                        immagine del progetto, immagine GPU di GraspGen
-```
-
-Non versionati: `ROS2_workspace/` (compilato), `data/external/` (URDF, pesi), `data/calibration/`, `data/recordings/`, `data/outputs/`.
-
-## Documentazione
-
-**[Guida del laboratorio: file, comandi, varianti e scelte, per sezione](docs/guida/README.md)** ·
-[robot reale e FRI](docs/robot-reale-fri.md) · [RealSense](docs/realsense.md) · [revisione LLM](docs/segmentation-llm.md) ·
-[GraspGen](docs/graspgen.md) · [validazione del moto](docs/graspgen-sim-motion.md) · [modello del robot](docs/robot-model.md) ·
-[prova sulla clip](docs/pipeline-real-clip-refine-video-20261130.md) · [presentazione](docs/presentazione_pipeline_reale.md)
+Fino al commit `8d70ad5` questo branch conteneva le due configurazioni mescolate; da lì sono nati i due branch.
