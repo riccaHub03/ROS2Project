@@ -230,36 +230,73 @@ attorno al proprio asse; il suo angolo $q_i$ (in radianti) è la \defi{coordinat
 $\mathbf q = (q_1,\dots,q_7)$ descrive completamente la configurazione del braccio.
 
 \begin{center}
-\begin{tikzpicture}[x=1cm,y=8cm,font=\sffamily\scriptsize,
+\begin{tikzpicture}[x=5.3cm,y=5.3cm,font=\sffamily\scriptsize,
   lk/.style={line width=5pt,cTitle!35,line cap=round},
-  jz/.style={draw=cPad,fill=white,thick,circle,minimum size=5mm,inner sep=0pt},
-  jy/.style={draw=cWin,fill=white,thick,rectangle,minimum size=5mm,inner sep=0pt},
-  dim/.style={{Stealth[length=1.5mm]}-{Stealth[length=1.5mm]},black!60}]
-  \fill[black!15] (-1.6,-0.04) rectangle (1.6,0);
-  \node[font=\sffamily\scriptsize,text=black!60] at (2.6,-0.02) {tavolo};
+  jz/.style={draw=cPad,fill=white,thick,circle,minimum size=4.2mm,inner sep=0pt,font=\sffamily\tiny},
+  jy/.style={draw=cWin,fill=white,thick,rectangle,minimum size=4.2mm,inner sep=0pt,font=\sffamily\tiny},
+  dim/.style={{Stealth[length=1.5mm]}-{Stealth[length=1.5mm]},black!70},
+  lead/.style={densely dotted,black!40},
+  mv/.style={-{Stealth[length=1.6mm]},thick}]
+  % ---------------- (a) braccio dritto
+  \fill[black!15] (-0.16,-0.025) rectangle (0.16,0);
   \draw[lk] (0,0) -- (0,1.266);
-  \node[jz] at (0,0.1575) {A1};
-  \node[jy] at (0,0.34) {A2};
-  \node[jz] at (0,0.54) {A3};
-  \node[jy] at (0,0.74) {A4};
-  \node[jz] at (0,0.94) {A5};
-  \node[jy] at (0,1.14) {A6};
+  \draw[very thick,black] (-0.06,1.266) -- (0.06,1.266);
+  \node[anchor=south] at (0,1.275) {flangia \texttt{lbr\_link\_ee}};
+  % scala delle altezze, a sinistra
+  \draw[black!70] (-0.34,0) -- (-0.34,1.266);
+  \node[anchor=south,align=center] at (-0.40,1.275) {altezza dalla\\base (m)};
+  \foreach \h/\t in {0/0,0.34/{0,340},0.74/{0,740},1.14/{1,140},1.266/{1,266}} {
+    \draw[black!70] (-0.36,\h) -- (-0.32,\h);
+    \node[anchor=east] at (-0.37,\h) {\t};
+    \draw[lead] (-0.32,\h) -- (-0.03,\h);
+  }
+  % lunghezze dei tratti, a destra
+  \draw[dim] (0.10,0) -- node[right]{0,340} (0.10,0.34);
+  \draw[dim] (0.10,0.34) -- node[right]{0,400} (0.10,0.74);
+  \draw[dim] (0.10,0.74) -- node[right]{0,400} (0.10,1.14);
+  \draw[dim] (0.10,1.14) -- node[right]{0,126} (0.10,1.266);
+  \foreach \h in {0.34,0.74,1.14} \draw[lead] (0.03,\h) -- (0.10,\h);
+  \node[jz] at (0,0.1575) {A1}; \node[jy] at (0,0.34) {A2};  \node[jz] at (0,0.54) {A3};
+  \node[jy] at (0,0.74) {A4};    \node[jz] at (0,0.94) {A5};  \node[jy] at (0,1.14) {A6};
   \node[jz] at (0,1.231) {A7};
-  \draw[very thick,black] (-0.35,1.266) -- (0.35,1.266);
-  \node[anchor=west] at (0.45,1.266) {flangia \code{lbr_link_ee}};
-  \node[anchor=west] at (0.45,0.04) {\code{lbr_link_0} (base)};
-  \draw[dim] (-1.2,0) -- node[left]{0,340} (-1.2,0.34);
-  \draw[dim] (-1.2,0.34) -- node[left]{0,400} (-1.2,0.74);
-  \draw[dim] (-1.2,0.74) -- node[left]{0,400} (-1.2,1.14);
-  \draw[dim] (-1.2,1.14) -- node[left]{0,126} (-1.2,1.266);
-  \node[anchor=west,align=left] at (3.6,0.95) {%
-    \textcolor{cPad}{$\bigcirc$}\ asse lungo il braccio: \textbf{rotazione} (A1, A3, A5, A7)\\[2pt]
-    {\color{cWin}\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.8pt}\fbox{\rule{0pt}{2.2mm}\hspace{2.2mm}}}\ asse orizzontale: \textbf{piegamento} (A2, A4, A6)\\[6pt]
-    \textbf{spalla} = A1, A2, A3 (assi che si incontrano in A2)\\
-    \textbf{gomito} = A4\\
-    \textbf{polso} = A5, A6, A7 (assi che si incontrano in A6)\\[6pt]
-    misure in metri, braccio tutto dritto ($\mathbf q=\mathbf 0$),\\
-    dall'URDF di lbr-stack (\code{lbr_description/urdf/iiwa7})};
+  \node[anchor=north,align=center] at (0,-0.04) {\textbf{(a)} tutti i giunti a 0\\(braccio teso)};
+  % ---------------- (b) solo A4 piegato di 90 gradi
+  \begin{scope}[xshift=0.82*5.3cm]
+  \fill[black!15] (-0.16,-0.025) rectangle (0.16,0);
+  \draw[lk] (0,0) -- (0,0.74) -- (0.526,0.74);
+  \draw[very thick,black] (0.526,0.68) -- (0.526,0.80);
+  \node[anchor=west] at (0.54,0.74) {flangia};
+  \draw[lk,cTitle!12,line cap=butt,dashed] (0,0.76) -- (0,1.266);
+  \node[text=black!50,anchor=west] at (0.03,1.20) {dov'era in (a)};
+  \draw[mv,cWin] (0,0.90) arc[start angle=90,end angle=12,radius=0.16];
+  \node[text=cWin,anchor=south west] at (0.12,0.86) {A4 piegato di 90°};
+  \draw[dim] (0,0.67) -- node[below,pos=0.6]{0,400 + 0,126 = 0,526} (0.526,0.67);
+  \draw[dim] (-0.10,0) -- node[left]{0,740} (-0.10,0.74);
+  \node[jz] at (0,0.1575) {A1}; \node[jy] at (0,0.34) {A2};  \node[jz] at (0,0.54) {A3};
+  \node[jy] at (0,0.74) {A4};    \node[jz] at (0.20,0.74) {A5}; \node[jy] at (0.40,0.74) {A6};
+  \node[jz] at (0.491,0.74) {A7};
+  \node[anchor=north,align=center] at (0.2,-0.04) {\textbf{(b)} solo A4 a 90°: la parte\\sopra il gomito va in orizzontale};
+  \end{scope}
+  % ---------------- legenda con i due movimenti
+  \begin{scope}[yshift=-0.38*5.3cm]
+    % rotazione su se stesso
+    \draw[lk] (-0.30,-0.07) -- (-0.30,0.07);
+    \node[jz,minimum size=3.6mm] at (-0.30,0) {};
+    \draw[mv,cPad] ([shift={(-0.30,0.045)}]200:0.04 and 0.014) arc[start angle=200,end angle=500,x radius=0.04,y radius=0.014];
+    \node[anchor=west,align=left] at (-0.22,0) {\textcolor{cPad}{\textbf{cerchio}}: l'asse corre \textbf{lungo} il braccio;\\la parte sopra \textbf{ruota su se stessa}\\(A1, A3, A5, A7)};
+    % piegamento
+    \draw[lk] (0.80,-0.07) -- (0.80,0);
+    \draw[lk] (0.80,0) -- (0.86,0.07);
+    \draw[lk,cTitle!12,dashed,line cap=butt] (0.80,0.012) -- (0.80,0.09);
+    \node[jy,minimum size=3.6mm] at (0.80,0) {};
+    \draw[mv,cWin] (0.80,0.10) arc[start angle=90,end angle=45,radius=0.10];
+    \node[anchor=west,align=left] at (0.92,0) {\textcolor{cWin}{\textbf{quadrato}}: l'asse è \textbf{orizzontale}, perpendicolare\\al foglio; la parte sopra \textbf{si piega}\\(A2, A4, A6)};
+    \node[anchor=north west,align=left] at (-0.40,-0.11) {%
+      \textbf{spalla} = A1, A2, A3: i tre assi si incrociano nel centro di A2 (uno snodo sferico)\\
+      \textbf{gomito} = A4\\
+      \textbf{polso} = A5, A6, A7: i tre assi si incrociano nel centro di A6\\
+      misure in metri, dall'URDF di lbr-stack (\texttt{lbr\_description/urdf/iiwa7})};
+  \end{scope}
 \end{tikzpicture}
 \end{center}
 
