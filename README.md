@@ -21,11 +21,36 @@ Il codice sta nei due branch qui sotto. Questo branch (`main`) è solo l'indice.
 | Ollama (Qwen) | Ollama per Windows | `run_ollama.sh` sul PC |
 | GraspGen | PC con la GPU, tunnel SSH | PC con la GPU, tunnel SSH |
 | Script fuori dal container | `scripts/wsl/`, `scripts/windows/` | `scripts/pc/` |
-| Guida ufficiale (PDF) | [guida Windows + WSL](https://github.com/riccaHub03/ROS2Project/blob/windows-wsl/docs/guida_ufficiale/guida_pipeline.pdf) | [guida PC Linux](https://github.com/riccaHub03/ROS2Project/blob/linux-native/docs/guida_ufficiale/guida_pipeline.pdf) |
+| Guida ufficiale (PDF) | [guide/windows-wsl/guida_pipeline.pdf](guide/windows-wsl/guida_pipeline.pdf) | [guide/linux-native/guida_pipeline.pdf](guide/linux-native/guida_pipeline.pdf) |
 
 ```bash
 git clone --recurse-submodules -b windows-wsl  https://github.com/riccaHub03/ROS2Project.git   # portatile Windows, nella WSL
 git clone --recurse-submodules -b linux-native https://github.com/riccaHub03/ROS2Project.git   # PC con Ubuntu
+```
+
+## Le due guide
+
+```
+guide/
+├── windows-wsl/    guida_pipeline.pdf + guida_pipeline.tex   (portatile Windows + WSL)
+└── linux-native/   guida_pipeline.pdf + guida_pipeline.tex   (PC con Ubuntu)
+```
+
+Ogni guida spiega dove si lancia ogni programma, con quali opzioni, come comunicano i pezzi (USB, TCP, FRI/UDP, ROS 2/DDS, HTTP,
+ZeroMQ, SSH) e perché sono state fatte le scelte. Il sorgente è un solo file `.tex`, senza immagini esterne (gli schemi sono in
+TikZ). Si compila con [Tectonic](https://tectonic-typesetting.github.io), che scarica da solo i pacchetti LaTeX:
+
+```bash
+conda create -n latex-env -c conda-forge tectonic        # una volta
+cd guide/windows-wsl && conda run -n latex-env tectonic guida_pipeline.tex     # oppure guide/linux-native
+```
+
+Le guide nascono nei due branch (`docs/guida_ufficiale/`), accanto al codice che descrivono: si modificano lì, poi si copiano qui
+dalla radice di `main`:
+
+```bash
+for b in windows-wsl linux-native; do for f in tex pdf; do
+  git show $b:docs/guida_ufficiale/guida_pipeline.$f > guide/$b/guida_pipeline.$f; done; done
 ```
 
 ## Cosa hanno in comune
