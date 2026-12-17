@@ -31,7 +31,7 @@ Approfondimenti tecnici: [robot reale e FRI](../robot-reale-fri.md) · [RealSens
 | Sigla | Dove | Come ci si arriva |
 |---|---|---|
 | **Windows** | PowerShell o app di Windows | — |
-| **WSL** | terminale Linux del portatile Windows (questo branch, `windows-wsl`; per un PC con Ubuntu c'è il branch `pc-linux`) | si apre "Ubuntu" / `wsl`; vede anche Windows (`powershell.exe`, `usbipd.exe`) |
+| **WSL** | terminale Linux del portatile Windows (questo branch, `windows-wsl`; per un PC con Ubuntu c'è il branch `linux-native`) | si apre "Ubuntu" / `wsl`; vede anche Windows (`powershell.exe`, `usbipd.exe`) |
 | **container** | il container ROS 2 del progetto (`/workspace`) | `bash scripts/wsl/docker_shell.sh`; per il robot e la camera **in ogni terminale** `source scripts/container/robot_env.sh` |
 | **PC GPU** | il PC con la scheda NVIDIA che ospita GraspGen | SSH |
 | **smartPAD** | il pannello del KUKA | — |

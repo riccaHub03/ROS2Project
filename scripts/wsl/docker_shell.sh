@@ -47,7 +47,7 @@ run_args=(
     -v "$PROJECT_DIR":/workspace         # il codice resta sull'host; il container si puo' ricreare senza perdere nulla
 )
 if [[ ! -d /mnt/wslg ]]; then
-    echo "Questo e' il branch windows-wsl (Windows + WSL2 con WSLg). Su un PC con Ubuntu usa il branch pc-linux." >&2
+    echo "Questo e' il branch windows-wsl (Windows + WSL2 con WSLg). Su un PC con Ubuntu usa il branch linux-native." >&2
     exit 1
 fi
 run_args+=(-e DISPLAY="${DISPLAY:-:0}" -e WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"   # finestre su Windows (WSLg)

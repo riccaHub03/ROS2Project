@@ -11,7 +11,7 @@ percorso ──MOVE da terminale──> lbr-stack FRI 1.16 ──> KUKA iiwa 7
 ```
 
 > **Branch `windows-wsl`: un portatile Windows con WSL2.** Camera e Ollama su Windows, container ROS 2 nella WSL, rete del robot
-> con la WSL in modalità mirrored. Per un PC con Ubuntu c'è il branch `pc-linux`.
+> con la WSL in modalità mirrored. Per un PC con Ubuntu c'è il branch `linux-native`.
 
 Il repository contiene **solo la pipeline reale**: la vecchia simulazione grafica, il sistema ROS 2 simulato e il controllo manuale sono
 stati rimossi. PyBullet resta perché è dove si verifica il percorso (IK, collisioni) **prima** di mandarlo al robot.

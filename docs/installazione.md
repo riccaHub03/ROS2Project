@@ -6,7 +6,7 @@ l'installazione: [guida del laboratorio](guida/README.md).
 ## 1. Il quadro: cinque ambienti, ognuno con un motivo
 
 Questo branch (`windows-wsl`) è per un **portatile Windows con WSL2**: camera e Ollama su Windows, container nella WSL.
-Per un PC con Ubuntu c'è il branch `pc-linux`.
+Per un PC con Ubuntu c'è il branch `linux-native`.
 
 | Ambiente | Dove | Contiene | Definito da |
 |---|---|---|---|
@@ -118,7 +118,7 @@ submodule rimanda con un percorso relativo alla cartella `.git` del progetto pri
 |---|---|---|
 | ROS 2 | pacchetti **ufficiali** apt di Humble per Ubuntu 22.04, la piattaforma di riferimento ("Tier 1") di Humble | ROS ricompilato dalla comunità su conda-forge: versioni in ritardo, non tutti i pacchetti (ros2_control, MoveIt, realsense2_camera) |
 | Codice C++ compilato da noi (lbr-stack) | stesso compilatore e stessa libstdc++ dei pacchetti ROS di apt | compilatori di conda-forge mescolati a librerie di sistema: errori di ABI e di link difficili da capire |
-| Stessi strumenti su PC diversi | identico su ogni PC con Docker (anche Ubuntu nativo: branch `pc-linux`) | da rifare a mano su ogni macchina |
+| Stessi strumenti su PC diversi | identico su ogni PC con Docker (anche Ubuntu nativo: branch `linux-native`) | da rifare a mano su ogni macchina |
 | Riproducibilità | Dockerfile + impronta della base + blocco pip: si ricostruisce uguale | `environment.yml` aiuta, ma i pacchetti di sistema restano fuori |
 | Isolamento | non tocca il sistema dell'host | ambienti isolati, ma ROS deve convivere con il sistema |
 | Costi | immagine grande (vedi sezione 6); finestre, USB e rete vanno passate con opzioni | nessun livello in più |

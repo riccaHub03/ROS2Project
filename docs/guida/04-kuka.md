@@ -132,7 +132,7 @@ Cause possibili e come distinguerle:
 | driver spento o avviato **dopo** LBRServer | nessuna riga `Awaiting robot heartbeat` prima di avviare LBRServer | driver prima, LBRServer dopo |
 | driver rimasto nello **stato vecchio** di una sessione precedente | era già acceso da una prova prima; `fri-listen` (a driver spento) vede i pacchetti | Ctrl-C sul driver, riavviarlo, poi LBRServer |
 | versione FRI diversa | `check_robot.sh`: "driver: versione FRI" FAIL | `bash scripts/container/ros2_setup.sh` (porta a 1.16) |
-| risposte in ritardo (PC carico, macchina virtuale) | `fri-listen` vede i pacchetti, il driver li riceve, ma la qualità non arriva a GOOD | **da verificare**: chiudere i programmi pesanti; in alternativa un PC Ubuntu (branch `pc-linux`) |
+| risposte in ritardo (PC carico, macchina virtuale) | `fri-listen` vede i pacchetti, il driver li riceve, ma la qualità non arriva a GOOD | **da verificare**: chiudere i programmi pesanti; in alternativa un PC Ubuntu (branch `linux-native`) |
 
 ### Altri sintomi
 
@@ -161,4 +161,4 @@ Cause possibili e come distinguerle:
   il workspace ricompilato; con l'hardware finto tutti i controller sono attivi e i giunti arrivano a 100 Hz. **Da rifare in
   laboratorio:** `check_robot.sh` e `move_demo.py --scale 0.3` sul robot vero nel nuovo container.
 - Su un PC Ubuntu nativo (con Docker) la stessa catena, la camera e la calibrazione mano-occhio del laboratorio hanno funzionato:
-  i problemi del portatile vengono dal tratto Windows → WSL → container, non dal codice (branch `pc-linux`).
+  i problemi del portatile vengono dal tratto Windows → WSL → container, non dal codice (branch `linux-native`).

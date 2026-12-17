@@ -97,7 +97,7 @@ Il PC ha già una scheda Ethernet integrata (Intel I219-V, ora scollegata). Evit
 4. Nella WSL `ip -br addr` deve mostrare `192.168.10.11`; `ping -c 3 192.168.10.10`.
 
 In uso dal 16 dicembre 2026: **Via B** (provata: 100 pacchetti FRI/s, driver + LBRServer in T1). Se nessuna delle due funziona,
-resta un PC con Ubuntu 22.04 nativo: branch `pc-linux` del repository.
+resta un PC con Ubuntu 22.04 nativo: branch `linux-native` del repository.
 
 ## 5. Installare e provare senza robot
 

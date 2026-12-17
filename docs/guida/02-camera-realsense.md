@@ -76,7 +76,7 @@ pipeline la rifiuta.
 **Dove si lancia il toolkit:** nel nostro container, con gli script passo per passo del
 [TUTORIAL](../../third_party/iiwa_d456_calibration/TUTORIAL.md) (`camera_check.py`, `board_view.py`, `handeye_collect.py`,
 `handeye_solve.py`, `handeye_verify.py`). La procedura guidata `handeye_oneclick.sh` vuole un PC Ubuntu con il kit installato
-(branch `pc-linux`). Prima:
+(branch `linux-native`). Prima:
 
 ```bash
 source scripts/container/robot_env.sh                              # lbr-stack del progetto (LBR_WS) e dominio ROS 30, come il driver
