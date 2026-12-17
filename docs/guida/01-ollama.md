@@ -22,16 +22,12 @@ Il nome dello strumento scelto da `plan` è anche il **prompt di testo di SAM 3*
 | Revisione | API nativa: `POST /api/chat` con `format` = **schema JSON** (la risposta è sempre ben formata), `think`, immagine in base64 |
 | Controlli | `GET /api/tags` (elenco dei modelli installati) |
 
-Due installazioni possibili:
+Ollama "del progetto", sul PC in `.local/ollama/` (binario e modelli dentro la cartella del progetto, niente installazione di
+sistema). Si avvia in un terminale dedicato con `bash scripts/run_ollama.sh` e risponde su `127.0.0.1:11434`; il container, che usa
+la rete del PC, lo vede allo stesso indirizzo.
 
-- **PC del laboratorio:** Ollama "del progetto", in `.local/ollama/` (binario e modelli dentro la cartella del progetto, niente
-  installazione di sistema). Si avvia in un terminale dedicato con `bash scripts/run_ollama.sh` e risponde su `127.0.0.1:11434`.
-- **Portatile Windows + WSL:** Ollama per Windows. Dal container lo si raggiunge all'IP dell'host Windows visto dalla WSL
-  (`172.19.128.1` su questo PC; si legge con `ip route | grep default` nella WSL). Ollama per Windows ascolta solo su
-  `127.0.0.1` finché non si imposta la variabile di Windows `OLLAMA_HOST=0.0.0.0`.
-
-**Come la pipeline trova Ollama**, in ordine: `--ollama-url` → variabile `OLLAMA_HOST` → `localhost` → `127.0.0.1` →
-`172.19.128.1`. Il primo che risponde vince.
+**Come la pipeline trova Ollama**, in ordine: `--ollama-url` → variabile `OLLAMA_HOST` → `localhost` → `127.0.0.1`. Il primo che
+risponde vince.
 
 ## File e varianti
 
@@ -84,12 +80,12 @@ bash scripts/check_services.sh --llm-model qwen3.5:4b
 
 | Sintomo | Causa | Rimedio |
 |---|---|---|
-| `Ollama: nessun server risponde` | servizio spento, oppure URL sbagliato dal container | avviare `run_ollama.sh` (o Ollama per Windows con `OLLAMA_HOST=0.0.0.0`); `--ollama-url http://<host>:11434/v1/chat/completions` |
-| `modello assente` | modello non scaricato in *quell'* Ollama (quello del progetto e quello di Windows hanno modelli separati) | `ollama pull <modello>` nell'Ollama che si usa |
+| `Ollama: nessun server risponde` | servizio spento, oppure URL sbagliato dal container | avviare `bash scripts/run_ollama.sh`; `--ollama-url http://<host>:11434/v1/chat/completions` |
+| `modello assente` | modello non scaricato in *quell'* Ollama (quello del progetto e uno di sistema hanno modelli separati) | `ollama pull <modello>` nell'Ollama che si usa |
 | il piano scade al primo tentativo | modello freddo, `--llm-timeout` 12 s | `--llm-timeout 90` |
 | la revisione risponde HTTP 400 | la build di Ollama o il modello non accetta immagini | `--refine-no-image` |
 | piano "riuscito" ma con lo strumento sbagliato | ripiego sul parser senza `--require-llm` | `--require-llm`, e `--expected-keyword` nelle prove ripetute |
-| memoria esaurita quando parte SAM 3 | Qwen ancora caricato | usare `run_ollama.sh` (keep-alive 0) o, con Ollama per Windows, `OLLAMA_KEEP_ALIVE=0` |
+| memoria esaurita quando parte SAM 3 | Qwen ancora caricato | usare `run_ollama.sh` (keep-alive 0) |
 
 ## Stato
 

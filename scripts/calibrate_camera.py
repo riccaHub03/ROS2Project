@@ -2,9 +2,9 @@
 """Calibrazione intrinseca della camera con anteprima dal vivo (OpenCV + scacchiera).
 
 Dipendenze: numpy, PyYAML e opencv-python (con GUI, NON la variante headless); pyrealsense2 per --realsense
-(vedi requirements-calibration.txt).
+(tutti nel container).
 
-  python scripts/calibrate_camera.py --realsense --size 640x480 --fps 15   # RealSense dal vivo (anche su Windows)
+  python scripts/calibrate_camera.py --realsense --size 640x480 --fps 15   # RealSense dal vivo
   python3 scripts/calibrate_camera.py --device /dev/video4 --size 1280x720 # camera V4L2 su Linux
   python3 scripts/calibrate_camera.py --video calib_video.mp4              # da un video gia' registrato
   python3 scripts/calibrate_camera.py --video data/calibration/NOME/color.mp4  # colore esportato da un .db3

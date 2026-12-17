@@ -3,9 +3,9 @@
 #
 #   bash scripts/docker_shell.sh build     # costruisce l'immagine da docker/Dockerfile con il tuo UID/GID
 #   bash scripts/docker_shell.sh           # entra nel container (lo crea o lo avvia se serve)
-#   USB_DEVICES=1 bash scripts/docker_shell.sh   # alla CREAZIONE: passa camera e dispositivi USB (solo Linux nativo)
 #
-# Variabili: IMAGE_NAME (surgical-robotics), CONTAINER_NAME (surgical_ros2), USB_DEVICES (0).
+# Per un PC con Ubuntu: il container vede la camera USB e apre le finestre sullo schermo (X11) del PC.
+# Variabili: IMAGE_NAME (surgical-robotics), CONTAINER_NAME (surgical_ros2).
 # Le opzioni di `docker run` valgono solo quando il container viene creato: per cambiarle, `docker rm` del container e di nuovo questo
 # script (il progetto e' montato da fuori, nel container non si perde nulla di proprio).
 set -euo pipefail
@@ -42,23 +42,19 @@ fi
 # --- creazione del container ---
 run_args=(
     --name "$CONTAINER_NAME"
-    --network host                       # la rete dell'host: FRI (UDP 30200) verso il KUKA, ponte della camera, Ollama, tunnel GraspGen
+    --network host                       # la rete del PC: FRI (UDP 30200) verso il KUKA, Ollama, tunnel GraspGen
     --ipc host                           # memoria condivisa dell'host: DDS passa le immagini della camera senza il limite di 64 MB di /dev/shm
     -v "$PROJECT_DIR":/workspace         # il codice resta sull'host; il container si puo' ricreare senza perdere nulla
 )
-if [[ -d /mnt/wslg ]]; then              # WSL2: finestre tramite WSLg
-    run_args+=(-e DISPLAY="${DISPLAY:-:0}" -e WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
-               -e XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir -e PULSE_SERVER=/mnt/wslg/PulseServer
-               -v /tmp/.X11-unix:/tmp/.X11-unix -v /mnt/wslg:/mnt/wslg)
-    where="WSL2 (finestre via WSLg)"
-else                                     # Linux nativo: X11 dell'host
-    run_args+=(-e DISPLAY="${DISPLAY:-:0}" -v /tmp/.X11-unix:/tmp/.X11-unix)
-    where="Linux nativo (X11: se le finestre non si aprono, sull'host 'xhost +local:')"
+if [[ -d /mnt/wslg ]]; then
+    echo "Questo e' il branch pc-linux (PC con Ubuntu). Su Windows + WSL usa il branch windows-wsl." >&2
+    exit 1
 fi
-if [[ "${USB_DEVICES:-0}" == "1" ]]; then  # camera RealSense o adattatori USB collegati a questo PC (Linux nativo, o usbipd attach)
-    run_args+=(-v /dev:/dev --device-cgroup-rule 'c 81:* rmw' --device-cgroup-rule 'c 189:* rmw')
-    where="$where, dispositivi USB e video passati al container"
-fi
+run_args+=(
+    -e DISPLAY="${DISPLAY:-:0}" -v /tmp/.X11-unix:/tmp/.X11-unix                        # finestre sullo schermo del PC (X11)
+    -v /dev:/dev --device-cgroup-rule 'c 81:* rmw' --device-cgroup-rule 'c 189:* rmw'   # camera RealSense (video e USB)
+)
 
-echo "Creazione del container $CONTAINER_NAME dall'immagine $IMAGE_NAME: $where; progetto in /workspace."
+echo "Creazione del container $CONTAINER_NAME dall'immagine $IMAGE_NAME: camera USB e schermo X11 del PC; progetto in /workspace."
+echo "(se le finestre del container non si aprono: xhost +local: sul PC)"
 exec docker run -it "${run_args[@]}" "$IMAGE_NAME" bash

@@ -57,7 +57,7 @@ annotated-doc==0.0.5
 tomli==2.5.0
 
 # --- camera RealSense --------------------------------------------------------------------------------------------------------
-pyrealsense2==2.59.2.11152    # stessa versione di ros-humble-librealsense2 e dell'SDK Windows: le registrazioni .db3 restano compatibili
+pyrealsense2==2.59.2.11152    # stessa versione di ros-humble-librealsense2: le registrazioni .db3 restano compatibili
 
 # --- client GraspGen (il modello gira sul PC con la GPU) -----------------------------------------------------------------------
 pyzmq==27.1.0

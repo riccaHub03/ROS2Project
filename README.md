@@ -10,6 +10,9 @@ nuvola ──GraspGen (PC con CUDA)──> prese ──PyBullet (IK, limiti, col
 percorso ──MOVE da terminale──> lbr-stack FRI 1.16 ──> KUKA iiwa 7
 ```
 
+> **Branch `pc-linux`: un PC con Ubuntu 22.04.** Camera, rete del robot, Ollama e container stanno tutti sullo stesso PC.
+> Per un portatile Windows con WSL c'è il branch `windows-wsl`.
+
 Il repository contiene **solo la pipeline reale**: la vecchia simulazione grafica, il sistema ROS 2 simulato e il controllo manuale sono
 stati rimossi. PyBullet resta perché è dove si verifica il percorso (IK, collisioni) **prima** di mandarlo al robot.
 
@@ -20,10 +23,10 @@ stati rimossi. PyBullet resta perché è dove si verifica il percorso (IK, colli
 
 | Cosa | Dove | Come si collega |
 |---|---|---|
-| KUKA LBR iiwa 7 R800, controller con **FRI 1.16** | laboratorio | Ethernet (porta X66) → PC `192.168.10.11/24`, controller `192.168.10.10`, FRI su UDP 30200. Su WSL2: adattatore USB-Ethernet con `usbipd` oppure rete "mirrored" ([docs/robot-reale-fri.md](docs/robot-reale-fri.md)) |
-| Camera Intel RealSense D456 | sopra il tavolo | USB (in WSL con `usbipd`) o dal Python di Windows con `scripts/realsense_bridge.py` ([docs/realsense.md](docs/realsense.md)) |
+| KUKA LBR iiwa 7 R800, controller con **FRI 1.16** | laboratorio | Ethernet (porta X66) → PC `192.168.10.11/24`, controller `192.168.10.10`, FRI su UDP 30200 ([docs/robot-reale-fri.md](docs/robot-reale-fri.md)) |
+| Camera Intel RealSense D456 | sopra il tavolo | USB 3 al PC; la legge `realsense2_camera` nel container ([guida, camera](docs/guida/02-camera-realsense.md)) |
 | Pinza Robotiq 2F-140 | flangia | **non comandata**: la pipeline si ferma e chiede all'operatore di aprirla/chiuderla |
-| Ollama con Qwen 3.5 (4B o 9B) | il tuo PC (Windows) | HTTP `:11434`; dal container `http://172.19.128.1:11434` |
+| Ollama con Qwen 3.5 (4B o 9B) | il PC, `bash scripts/run_ollama.sh` | HTTP `127.0.0.1:11434` |
 | Server GraspGen | PC del collaboratore con CUDA | ZMQ `127.0.0.1:5556` via tunnel SSH ([docs/graspgen.md](docs/graspgen.md)) |
 | SAM 3 | nel container (CPU) | pesi Hugging Face in cache (`scripts/download_sam3.py`) |
 
@@ -33,9 +36,9 @@ Passi completi, versioni e motivazione delle scelte (Docker, Humble, venv, colco
 **[docs/installazione.md](docs/installazione.md)**.
 
 ```bash
-git clone --recurse-submodules https://github.com/riccaHub03/ROS2Project.git && cd ROS2Project
+git clone --recurse-submodules -b pc-linux https://github.com/riccaHub03/ROS2Project.git && cd ROS2Project
 bash scripts/docker_shell.sh build            # immagine ROS 2 Humble + dipendenze, con il tuo UID (circa 8 GB)
-bash scripts/docker_shell.sh                  # entra nel container (progetto in /workspace, rete dell'host)
+bash scripts/docker_shell.sh                  # entra nel container (progetto in /workspace, rete, camera e schermo del PC)
 # dentro il container:
 bash scripts/ros2_setup.sh                    # lbr-stack FRI 1.16 in ROS2_workspace + kit medrob_iiwa_kit (10-20 min)
 env -u PYTHONPATH python3 -m pipeline.prepare_assets   # URDF iiwa 7 e Robotiq 2F-140 (xacro fissato, non quello di ROS)
@@ -49,8 +52,7 @@ pipeline devono stare nello stesso dominio).
 
 ## 3. Controlli prima di ogni sessione ("ping" dell'attrezzatura)
 
-Prima i **collegamenti fisici**, senza ROS, nella WSL o sull'host del laboratorio: cavi, USB della camera, IP e cavo del robot, rete
-WSL, firewall, ping. Con `fri-listen` (driver spento) si vede se i pacchetti FRI del controller arrivano davvero al PC.
+Prima i **collegamenti fisici**, senza ROS, sul PC: cavi, USB della camera, IP e cavo del robot, firewall, ping. Con `fri-listen` (driver spento) si vede se i pacchetti FRI del controller arrivano davvero al PC.
 
 ```bash
 python3 scripts/check_connections.py            # oppure: camera [--probe] | robot | fri-listen
@@ -75,7 +77,8 @@ Ognuno stampa OK / WARN / FAIL con il comando per rimediare, scrive `data/output
    `ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7`; sulla smartPAD `LBRServer`
    (10 ms, `192.168.10.11`, `POSITION_CONTROL`, `POSITION`), in **T1** con consenso e Start premuti. `bash scripts/check_robot.sh`.
    Prova di movimento minima del laboratorio: `python3 third_party/medrob_iiwa_kit/examples/move_demo.py --dry-run`, poi `--scale 0.3`.
-2. **Camera**: `ros2 launch realsense2_camera rs_launch.py align_depth.enable:=true` (o il ponte da Windows). `bash scripts/check_camera.sh`.
+2. **Camera**: `ros2 launch realsense2_camera rs_launch.py camera_namespace:=/ align_depth.enable:=true rgb_camera.color_profile:=1280x720x15 depth_module.depth_profile:=848x480x15`.
+   `bash scripts/check_camera.sh`.
 3. **Calibrazione**: si usa quella del laboratorio (toolkit in `third_party/iiwa_d456_calibration`, procedura ufficiale). Quella
    in uso è del 3/12/2026 e vale finché la camera non viene spostata:
    ```bash
@@ -83,7 +86,7 @@ Ognuno stampa OK / WARN / FAIL con il comando per rimediare, scrive `data/output
    bash scripts/check_calibration.sh
    ```
    Il convertitore stampa il comando della TF base→camera da lasciare acceso. Per ricalibrare (camera spostata): gli script del
-   toolkit (scacchiera 5×7 da **21,45 mm** sulla flangia; sul portatile del laboratorio anche la procedura guidata
+   toolkit (scacchiera 5×7 da **21,45 mm** sulla flangia; anche la procedura guidata
    `handeye_oneclick.sh`), poi di nuovo `import_lab_calibration.py` sul suo `handeye.json` + `verify.json`. Dettagli: [guida, camera](docs/guida/02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla).
 4. **Pipeline** (prima senza movimento, poi con):
    ```bash
@@ -129,7 +132,7 @@ locale), validazione del percorso in PyBullet, esecutore FRI (logica di sicurezz
 | Verificato | Non ancora |
 |---|---|
 | Catena su una registrazione della RealSense fino a `deproject`, con Qwen 3.5 e SAM 3 | camera dal vivo con la calibrazione |
-| `refine` su pinze, forbici, bisturi (1 frame) | rete WSL2 ↔ controller KUKA |
+| `refine` su pinze, forbici, bisturi (1 frame) | rete PC ↔ controller KUKA |
 | lbr-stack FRI 1.16 compilato nel container; `move_demo.py` e lo stadio `robot` sull'hardware finto | una sessione FRI vera, la pinza reale |
 | Controlli pre-sessione eseguiti senza dispositivi (rispondono FAIL con il rimedio giusto) | GraspGen sul PC del collaboratore |
 
@@ -158,7 +161,7 @@ Non versionati: `ROS2_workspace/` (compilato), `data/external/` (URDF, pesi), `d
 
 ## Documentazione
 
-**[Guida del laboratorio: file, comandi, varianti e scelte, per sezione](docs/guida/README.md)** ·
-[robot reale e FRI](docs/robot-reale-fri.md) · [RealSense](docs/realsense.md) · [revisione LLM](docs/segmentation-llm.md) ·
+**[Guida ufficiale (PDF)](docs/guida_ufficiale/guida_pipeline.pdf)** · [Guida del laboratorio per sezione](docs/guida/README.md) ·
+[robot reale e FRI](docs/robot-reale-fri.md) · [revisione LLM](docs/segmentation-llm.md) ·
 [GraspGen](docs/graspgen.md) · [validazione del moto](docs/graspgen-sim-motion.md) · [modello del robot](docs/robot-model.md) ·
 [prova sulla clip](docs/pipeline-real-clip-refine-video-20261130.md) · [presentazione](docs/presentazione_pipeline_reale.md)

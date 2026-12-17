@@ -2,7 +2,7 @@
 """Esporta una registrazione RealSense in file usabili dal progetto.
 
 Legge il formato .db3 (rosbag2) che librealsense 2.59 e il RealSense Viewer producono, e i .bag delle versioni
-precedenti. Non serve la camera. Dipendenze: pyrealsense2, numpy, opencv-python (vedi requirements-calibration.txt).
+precedenti. Non serve la camera. Dipendenze: pyrealsense2, numpy, OpenCV (nel container).
 
   python3 scripts/bag_export.py data/recordings/prova.db3
   python3 scripts/bag_export.py data/recordings/prova.db3 --every 10 --out data/calibration/prova

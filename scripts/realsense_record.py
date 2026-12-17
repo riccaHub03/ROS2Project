@@ -2,7 +2,7 @@
 """Registra la RealSense (colore + profondita') in un file .db3 con anteprima dal vivo.
 
 Dalla versione 2.59 librealsense registra nel formato rosbag2 (.db3, non piu' il vecchio .bag di ROS 1).
-Va lanciato dove la camera trasmette (su un PC Windows: il Python di Windows, venv o conda). Il .db3 si apre col RealSense
+Va lanciato nel container (ha pyrealsense2 e vede la camera USB), con realsense2_camera spento. Il .db3 si apre col RealSense
 Viewer, si esporta con scripts/bag_export.py e in ROS 2 si riproduce come se fosse la camera:
   ros2 run realsense2_camera realsense2_camera_node --ros-args -r __ns:=/ -r __node:=camera \
       -p rosbag_filename:=/percorso/file.db3 -p align_depth.enable:=true
@@ -15,10 +15,7 @@ Viewer, si esporta con scripts/bag_export.py e in ROS 2 si riproduce come se fos
 Senza --color/--depth sceglie profili adatti al collegamento: USB 3 -> colore 1280x720 e profondita' 848x480 a 15 fps;
 USB 2 -> 640x480 a 15 fps o il profilo piu' vicino che la camera offre.
 
-Si puo' lanciare da un terminale WSL col Python di Windows (che vede la camera), dentro la cartella del progetto:
-  bash scripts/rs_windows.sh scripts/realsense_record.py --seconds 60
-Il file si scrive prima sul disco locale (la cartella WSL vista da Windows e' lenta e poco adatta a SQLite) e a fine
-registrazione si sposta in --out.
+Il file si scrive prima in una cartella temporanea e a fine registrazione si sposta in --out.
 """
 from __future__ import annotations
 

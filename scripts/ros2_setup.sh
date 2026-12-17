@@ -32,7 +32,7 @@ for name, repo in yaml.safe_load(open(sys.argv[1]))["repositories"].items():
     print(name, repo["url"], repo["version"])
 PY
   dest="$WS/src/$name"
-  # safe.directory: nel container git gira come root, ma i repository clonati dalla WSL sono dell'utente (dubious ownership)
+  # safe.directory: nel container git gira come root, ma i repository clonati sul PC sono dell'utente (dubious ownership)
   g() { git -c "safe.directory=$dest" -c advice.detachedHead=false -C "$dest" "$@"; }
   [ -d "$dest/.git" ] || git -C / clone --quiet "$url" "$dest"
   g fetch --quiet --tags origin

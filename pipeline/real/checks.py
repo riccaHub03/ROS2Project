@@ -261,7 +261,7 @@ def check_robot(args) -> List[Check]:
     clash = [f"{i} {x}" for i, a in addrs.items() for x in a if x.startswith("192.168.10.") and i not in mine]
     checks.append(Check(OK if mine else FAIL, "rete: indirizzo del PC",
                         f"{args.pc_ip} su {', '.join(mine)}" if mine else f"nessuna interfaccia ha {args.pc_ip}",
-                        "" if mine else "nella WSL: sudo ip addr add 192.168.10.11/24 dev <ethX> (docs/robot-reale-fri.md, rete)"))
+                        "" if mine else "sul PC: IP 192.168.10.11/24 sulla scheda Ethernet (python3 scripts/check_connections.py robot)"))
     if clash:
         checks.append(Check(WARN, "rete: altre interfacce su 192.168.10.x", ", ".join(clash), "scollegarle durante la sessione"))
     ping = _run(["ping", "-c", "3", "-W", "1", args.robot_ip], timeout=8)
@@ -333,9 +333,9 @@ def check_camera(args) -> List[Check]:
         checks.append(Check(SKIP, "camera: USB", "lsusb non disponibile"))
     else:
         found = realsense_devices(usb)
-        checks.append(Check(OK if found else WARN, "camera: USB", "; ".join(found) if found else "nessuna RealSense vista su USB",
-                            "" if found else "su WSL: usbipd attach --wsl --busid <id>, oppure camera su Windows con "
-                            "scripts/realsense_bridge.py (allora qui conta il controllo dei topic)"))
+        checks.append(Check(OK if found else FAIL, "camera: USB", "; ".join(found) if found else "nessuna RealSense vista su USB",
+                            "" if found else "camera in una porta USB 3 del PC; container creato da scripts/docker_shell.sh "
+                            "(passa /dev): se e' piu' vecchio, ricrealo"))
     checks.append(_shared_memory_now())
     rclpy, qos = _ros()
     if rclpy is None:
@@ -353,8 +353,8 @@ def check_camera(args) -> List[Check]:
         if g["count"] == 0:
             camera_topics = [t for t in got["_topics"] if "camera" in t or "image" in t][:8]
             checks.append(Check(FAIL, f"camera: topic {name}", f"nessun messaggio su {g['topic']} in {args.duration:.1f} s; "
-                                f"topic pubblicati: {camera_topics or 'nessuno'}", "avviare realsense2_camera (align_depth.enable:=true) o il ponte "
-                                "da Windows; nomi in camera_overhead.ros2 del YAML; stesso ROS_DOMAIN_ID"))
+                                f"topic pubblicati: {camera_topics or 'nessuno'}", "avviare realsense2_camera (camera_namespace:=/ align_depth.enable:=true); "
+                                "nomi in camera_overhead.ros2 del YAML; stesso ROS_DOMAIN_ID"))
             continue
         msg = g["last"]
         extra = f", {msg.width}x{msg.height}" + (f", {msg.encoding}" if hasattr(msg, "encoding") else "")
@@ -446,7 +446,7 @@ def check_services(args) -> List[Check]:
         except Exception:
             continue
     if reached is None:
-        checks.append(Check(FAIL, "Ollama", "nessun server risponde", "avviare Ollama (host Windows: 172.19.128.1:11434 dal container)"))
+        checks.append(Check(FAIL, "Ollama", "nessun server risponde", "avviare Ollama sul PC: bash scripts/run_ollama.sh"))
     else:
         has = args.llm_model in reached[1]
         checks.append(Check(OK if has else FAIL, "Ollama: modello", f"{reached[0]}: " + (f"{args.llm_model} presente" if has else

@@ -25,20 +25,21 @@ controller KUKA (app LBRServer sulla smartPAD) ──► robot
 
 ### Rete: dove deve comparire 192.168.10.11
 
-Il container usa `--network host`, quindi vede le schede della WSL o del Linux nativo. L'IP deve stare **lì**, non solo in Windows.
+Il container usa `--network host`, quindi vede le schede del PC. Basta l'IP fisso sulla scheda Ethernet collegata alla X66, una
+volta sola, sul PC:
 
-| PC | Come | Dettagli |
-|---|---|---|
-| **Ubuntu nativo** (laboratorio) | scheda Ethernet con IP fisso | `sudo ip addr add 192.168.10.11/24 dev <scheda>`; se `ufw` è attivo: `sudo ufw allow in from 192.168.10.10 to any port 30200 proto udp` |
-| **Windows + WSL, Via A** | adattatore **USB-Ethernet** passato alla WSL | PowerShell amministratore: `usbipd bind --busid <id>`, `usbipd attach --wsl --busid <id>`; nella WSL `sudo ip addr add 192.168.10.11/24 dev <ethX> && sudo ip link set <ethX> up`. Chip supportati dal kernel della WSL: ASIX (AX88179/AX88772), CDC-ECM/NCM, Realtek in modo ECM; **non** Realtek RTL8152/8153 nativi |
-| **Windows + WSL, Via B** | scheda del PC + rete WSL **mirrored** | `C:\Users\<utente>\.wslconfig` con `[wsl2]` e `networkingMode=mirrored`, poi `wsl --shutdown`; IP fisso 192.168.10.11 sulla scheda Ethernet di Windows; firewall Hyper-V aperto per UDP 30200 |
+```bash
+sudo nmcli con add type ethernet ifname <scheda> con-name kuka-fri ipv4.method manual ipv4.addresses 192.168.10.11/24
+sudo nmcli con up kuka-fri
+sudo ufw allow in from 192.168.10.10 to any port 30200 proto udp     # solo se ufw e' attivo
+```
 
-Con la rete WSL **NAT** (quella predefinita) e l'IP solo su Windows, i pacchetti del controller si fermano a Windows e il driver
-non li riceve mai. È uno dei modi di ottenere l'errore della foto qui sotto. Dettagli in [docs/robot-reale-fri.md](../robot-reale-fri.md).
+Nessun gateway. `python3 scripts/check_connections.py robot` dice il nome della scheda e scrive il comando giusto. Dettagli in
+[docs/robot-reale-fri.md](../robot-reale-fri.md).
 
 ## Avvio: sempre driver prima, LBRServer dopo
 
-1. Collegamento: `python3 scripts/check_connections.py robot` (WSL o host) e `ping 192.168.10.10`.
+1. Collegamento: `python3 scripts/check_connections.py robot` (PC) e `ping 192.168.10.10`.
 2. Driver, nel container: `source scripts/robot_env.sh` e poi
    `ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7`.
    Stampa `Awaiting robot heartbeat` finché LBRServer non parte.
@@ -78,7 +79,7 @@ Quindi anche i programmi che **non muovono** il robot, ma leggono la sua posa, i
 
 | File | Dove si lancia | Funzione | Varianti e opzioni (predefinito) |
 |---|---|---|---|
-| `scripts/check_connections.py robot` | WSL o host (anche container) | **collegamento**: rete WSL (NAT/mirrored), IP 192.168.10.11 e cavo, schede di Windows, adattatori USB in `usbipd`, firewall Hyper-V, `ping` del controller, porta 30200 | `--robot-ip` · `--pc-ip` |
+| `scripts/check_connections.py robot` | PC (anche container) | **collegamento**: IP 192.168.10.11 e cavo, altre reti su 192.168.10.x, firewall `ufw`, `ping` del controller, porta 30200 | `--robot-ip` · `--pc-ip` |
 | `scripts/check_connections.py fri-listen` | dove dovrebbe girare il driver, **driver spento** | ascolta i pacchetti FRI del controller mentre si avvia LBRServer: dimostra che rete e firewall li lasciano passare | `--seconds` (**30**) |
 | `scripts/ros2_setup.sh` | container, una volta (10–20 min) | clona e compila lbr-stack **FRI 1.16** in `ROS2_workspace/` e il kit del laboratorio | `JOBS=2` meno compilazioni in parallelo · `SKIP_ROSDEP=1` |
 | `scripts/robot_env.sh` | container, **in ogni terminale** (`source`) | carica ROS 2 Humble, lbr-stack, kit, profilo DDS e `ROS_DOMAIN_ID=30` | `LBR_WS=…` per un altro workspace; `ROS_DOMAIN_ID` già impostato viene rispettato |
@@ -108,7 +109,7 @@ Quindi anche i programmi che **non muovono** il robot, ma leggono la sua posa, i
 ## Verifica, un livello alla volta
 
 ```bash
-python3 scripts/check_connections.py robot          # 1. cavo, IP, rete WSL, firewall, ping (WSL o host)
+python3 scripts/check_connections.py robot          # 1. cavo, IP, firewall, ping (PC)
 python3 scripts/check_connections.py fri-listen     # 2. driver SPENTO: avvia LBRServer e guarda se arrivano i pacchetti FRI
 source scripts/robot_env.sh                          # 3. nel container: driver, poi LBRServer, poi
 bash scripts/check_robot.sh                          #    versione FRI, giunti, sessione, modalità (in T1: tasti premuti)
@@ -129,11 +130,11 @@ Cause possibili e come distinguerle:
 
 | Causa | Come si riconosce | Rimedio |
 |---|---|---|
-| i pacchetti non arrivano al driver (IP solo su Windows con WSL NAT, firewall, cavo, IP sbagliato nel dialogo) | `check_connections.py robot` dà FAIL; `fri-listen` non vede pacchetti | sistemare rete o firewall (sezione Rete) |
+| i pacchetti non arrivano al driver (firewall, cavo, IP sbagliato sul PC o nel dialogo) | `check_connections.py robot` dà FAIL; `fri-listen` non vede pacchetti | sistemare rete o firewall (sezione Rete) |
 | driver spento o avviato **dopo** LBRServer | nessuna riga `Awaiting robot heartbeat` prima di avviare LBRServer | driver prima, LBRServer dopo |
 | driver rimasto nello **stato vecchio** di una sessione precedente | era già acceso da una prova prima; `fri-listen` (a driver spento) vede i pacchetti | Ctrl-C sul driver, riavviarlo, poi LBRServer |
 | versione FRI diversa | `check_robot.sh`: "driver: versione FRI" FAIL | `bash scripts/ros2_setup.sh` (porta a 1.16) |
-| risposte in ritardo (PC carico, macchina virtuale) | `fri-listen` vede i pacchetti, il driver li riceve, ma la qualità non arriva a GOOD | **da verificare**: chiudere i programmi pesanti, provare sul PC Ubuntu del laboratorio |
+| risposte in ritardo (PC carico, macchina virtuale) | `fri-listen` vede i pacchetti, il driver li riceve, ma la qualità non arriva a GOOD | **da verificare**: chiudere i programmi pesanti (SAM 3, Ollama) durante il movimento |
 
 ### Altri sintomi
 
@@ -141,8 +142,8 @@ Cause possibili e come distinguerle:
 |---|---|---|
 | il driver stampa `Awaiting robot heartbeat` per sempre | firewall, IP sbagliato, LBRServer non avviato | `fri-listen`, regola del firewall, IP nel dialogo = 192.168.10.11 |
 | il robot si collega (`COMMANDING_ACTIVE` nel log del driver) ma `/lbr/joint_states` non arriva; nel log `process has died` per gli spawner di `joint_state_broadcaster` e `lbr_joint_position_command_controller`; errori rossi `RTPS_TRANSPORT_SHM` | container creato **senza `--ipc host`** (il vecchio `container_ROS2_v3`): `/dev/shm` di 64 MB, il profilo DDS del kit ne vuole 16 per processo e i nodi non si parlano | usare il container del progetto: `bash scripts/docker_shell.sh` ([installazione, §6](../installazione.md#6-dal-vecchio-container-al-nuovo)). `robot_env.sh` e `check_robot.sh` ora lo segnalano (`DDS: memoria condivisa`) |
-| la scheda Ethernet di Windows risulta `Disconnected`, eth0 della WSL `DOWN` | cavo sfilato dal PC o dalla X66 | cavo **direttamente** nella porta Ethernet del portatile, senza adattatori; `check_connections.py robot` mostra lo stato della scheda di Windows |
-| cavo in un adattatore USB-Ethernet e nessuna scheda nuova in Windows | adattatore non riconosciuto (driver, porta, adattatore guasto) | tornare alla porta integrata, già configurata; un adattatore nuovo va configurato da capo (IP fisso) |
+| `check_connections.py robot`: "cavo: carrier 0" | cavo sfilato dal PC o dalla X66, controller spento | cavo **direttamente** nella porta Ethernet del PC; controller acceso |
+| con un adattatore USB-Ethernet nuovo l'IP non c'è | la connessione `kuka-fri` è legata alla scheda vecchia | rifare `nmcli con add … ifname <scheda nuova>` |
 | in T1 la connessione cade dopo pochi secondi | consenso o Start rilasciati (T1 è "uomo presente") | tenerli premuti per tutta la sessione, poi riavviare driver → LBRServer |
 | `UDP port 30200 is already in use` | un altro driver è acceso | Ctrl-C nel suo terminale (`tmux kill-session -t medrob` se è nel tmux) |
 | un programma non muove nulla e si ferma per errore di inseguimento | è attivo il controller cartesiano (dopo la finestra cartesiana) | nella finestra: "Back to joint position" |
@@ -155,11 +156,7 @@ Cause possibili e come distinguerle:
 - lbr-stack FRI 1.16 compilato nel container; `move_demo.py` e lo stadio `robot` provati sull'hardware finto di lbr-stack.
 - 3 dicembre 2026: prima sessione sul robot del laboratorio, con problemi di collegamento e con le modalità T1/AUT (questa guida
   e `check_connections.py` nascono da lì).
-- 16 dicembre 2026, portatile Windows + WSL: applicata la **Via B** (rete mirrored, IP fisso sulla scheda integrata, firewall
-  Hyper-V e regola UDP 30200). `fri-listen`: 100 pacchetti/s da 192.168.10.10; driver + LBRServer in T1: `check_robot.sh` senza
-  FAIL (COMMANDING_ACTIVE, giunti a 100 Hz). Nel vecchio container, alla prova successiva in AUT, due spawner del driver sono morti
-  per la memoria condivisa (vedi sopra): nessun movimento eseguito. Il nuovo container (`surgical_ros2`, `--ipc host`) è creato e
-  il workspace ricompilato; con l'hardware finto tutti i controller sono attivi e i giunti arrivano a 100 Hz. **Da rifare in
-  laboratorio:** `check_robot.sh` e `move_demo.py --scale 0.3` sul robot vero nel nuovo container.
-- Su un PC Ubuntu nativo (con Docker) la stessa catena, la camera e la calibrazione mano-occhio del laboratorio hanno funzionato:
-  i problemi del portatile vengono dal tratto Windows → WSL → container, non dal codice.
+- 16 dicembre 2026 (sul portatile Windows + WSL, branch `windows-wsl`): `fri-listen` 100 pacchetti/s, driver + LBRServer in T1
+  senza FAIL in `check_robot.sh`; il nuovo container (`surgical_ros2`, `--ipc host`) è quello di questo branch.
+- Su un PC Ubuntu nativo (con Docker) la stessa catena, la camera e la calibrazione mano-occhio del laboratorio hanno funzionato.
+  **Da rifare con questo branch:** `check_robot.sh` e `move_demo.py --scale 0.3` sul robot vero.

@@ -17,8 +17,8 @@ controller KUKA (applicazione LBRServer sulla smartPAD) --> robot
 - Il cavo va nella porta **X66** del controller KUKA. Il controller è `192.168.10.10`; il computer deve avere **192.168.10.11/24**,
   senza gateway (il controller invia solo a quell'indirizzo).
 - L'**USB entra solo come adattatore USB-Ethernet** sul PC. Il computer vede una scheda di rete come un'altra.
-- FRI è UDP in tempo reale (10 ms): un ponte applicativo (come quello della RealSense, che è TCP) aggiungerebbe ritardo e jitter e
-  non va bene. La scheda con l'IP giusto deve stare **dove gira il driver**, cioè dentro la WSL/container.
+- FRI è UDP in tempo reale (10 ms): un ponte applicativo aggiungerebbe ritardo e jitter e non va bene. La scheda con l'IP giusto
+  deve stare **dove gira il driver**: il container usa la rete del PC (`--network host`), quindi basta l'IP sulla scheda del PC.
 
 ## 2. Cosa è stato integrato
 
@@ -44,59 +44,26 @@ https://github.com/jackysqing-max/medrob-iiwa-kit.git main --squash`). Tutto que
 | Il container non ha `ip`, `ss`, `ping`, `lsusb`, `tmux` né `gnome-terminal` (gli script del kit li usano) | Aggiunti al Dockerfile (`iproute2`, `iputils-ping`, `usbutils`, `tmux`). Le tre finestre del kit si aprono in tmux con `scripts/robot_tmux.sh` |
 | `rosdep install` ha aggiunto pacchetti non presenti nell'immagine | `ros-humble-joint-state-publisher`, `-gui`, `ros-humble-moveit-servo` aggiunti al Dockerfile |
 | `vcs import` fallisce in un git worktree dentro il container (il `.git` punta a un percorso dell'host) | `ros2_setup.sh` clona con `git` da `/` (stesse revisioni di `workspace.repos`) |
-| `nmcli` (NetworkManager) negli script di rete del kit | non c'è nel container né nella WSL: la rete si configura nella WSL con `ip` (sezione 4) |
+| `nmcli` (NetworkManager) negli script di rete del kit | non c'è nel container: la rete si configura sul PC (sezione 4) |
 | Profilo DDS del kit (`FASTRTPS_DEFAULT_PROFILES_FILE`, solo localhost) | Lo carica `robot_env.sh`; non va caricato nei terminali che devono parlare con nodi ROS su altri computer. Nel container compare "SHM Transport not supported": è un avviso, il trasporto UDP locale funziona (provato). Con `--ipc=host` in `docker run` sparisce |
 | Python | `/usr/bin/python3` del container ha già pybullet 3.2.7, numpy 1.26.4, PyQt5, PyYAML: soddisfa `lbr_pybullet_ros/requirements.txt` |
 
 Il kit non ha un file LICENSE proprio; lbr-stack e `lbr_pybullet_ros` sono Apache-2.0 (da README del kit).
 
-## 4. Collegare il PC al robot (WSL2 + Docker)
+## 4. Collegare il PC al robot
 
-Il container usa `--network host`: vede le interfacce **della WSL**. Quindi la scheda con `192.168.10.11` deve apparire nella WSL.
-Sul PC ci sono due vie. **Non ho potuto provare nessuna delle due: serve il cavo e il robot.**
+Il container usa `--network host`: vede le schede **del PC**. Quindi basta l'IP fisso sulla scheda Ethernet collegata alla X66, sul
+PC (non nel container), una volta sola:
 
-### Via A (USB-Ethernet con `usbipd`)
+```bash
+sudo nmcli con add type ethernet ifname <scheda> con-name kuka-fri ipv4.method manual ipv4.addresses 192.168.10.11/24
+sudo nmcli con up kuka-fri
+ping -c 3 192.168.10.10                                              # il controller deve rispondere
+sudo ufw allow in from 192.168.10.10 to any port 30200 proto udp     # solo se il firewall ufw e' attivo
+```
 
-Adattatori che la WSL (kernel 6.18.58) supporta, perché i moduli sono presenti: **ASIX** (`asix`, AX88179/AX88772), **CDC-ECM/NCM**
-(`cdc_ether`, `cdc_ncm`), **Realtek in modalità ECM** (`r8153_ecm`), LAN78xx. **Non** i Realtek RTL8152/RTL8153 in modalità nativa
-(manca `r8152`): con quelli non compare nessuna interfaccia.
-
-1. PowerShell **da amministratore**, con l'adattatore inserito:
-   ```powershell
-   usbipd list                          # trova il BUSID, es. 2-3, dell'adattatore Ethernet
-   usbipd bind --busid 2-3              # una volta sola
-   usbipd attach --wsl --busid 2-3      # a ogni inserimento; Windows non lo vede più
-   ```
-2. Nella WSL (non nel container):
-   ```bash
-   lsusb                                # l'adattatore deve comparire
-   ip -br link                          # compare una eth1 (o enx...)
-   sudo modprobe ax88179_178a || sudo modprobe cdc_ether    # se la scheda non appare da sola
-   sudo ip addr add 192.168.10.11/24 dev eth1 && sudo ip link set eth1 up
-   ping -c 3 192.168.10.10              # il controller deve rispondere (cavo in X66, controller acceso)
-   ```
-   Nessun gateway. Se ci sono altre reti su 192.168.10.x (es. un Wi-Fi), scollegale.
-3. La configurazione IP va rifatta a ogni riavvio della WSL (si può mettere in uno script). Nel container, con `--network host`, `ip -br addr`
-   mostra la scheda.
-
-### Via B (cavo nella porta Ethernet del PC + rete "mirrored")
-
-Il PC ha già una scheda Ethernet integrata (Intel I219-V, ora scollegata). Evita l'USB:
-
-1. Crea `C:\Users\ricca\.wslconfig` (non esiste ancora):
-   ```ini
-   [wsl2]
-   networkingMode=mirrored
-   ```
-   poi `wsl --shutdown` da PowerShell e riapri la WSL. **Cambia la rete di tutta la WSL** (anche Docker e il ponte della RealSense):
-   riprova quelli dopo il cambio.
-2. In Windows imposta sulla scheda Ethernet l'IP fisso `192.168.10.11`, maschera `255.255.255.0`, nessun gateway.
-3. Il firewall: UDP **30200 in ingresso** da `192.168.10.10`, sia in Windows Defender sia in quello di Hyper-V per la WSL
-   (PowerShell amministratore): `Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -DefaultInboundAction Allow`
-   (o una regola mirata sulla porta). Senza, il driver aspetta per sempre con `Awaiting robot heartbeat`.
-4. Nella WSL `ip -br addr` deve mostrare `192.168.10.11`; `ping -c 3 192.168.10.10`.
-
-Se nessuna delle due funziona, resta un portatile Ubuntu 22.04 nativo (è dove il laboratorio ha provato il kit).
+Nessun gateway (Internet resta sul Wi-Fi). Lo stesso lo fa `bash third_party/medrob_iiwa_kit/scripts/setup_network.sh`. Se ci sono
+altre reti su 192.168.10.x, scollegale. `python3 scripts/check_connections.py robot` controlla IP, cavo, firewall e ping.
 
 ## 5. Installare e provare senza robot
 

@@ -129,7 +129,7 @@ def convert(handeye: dict, verify: dict | None, width: int, height: int, flange_
         result["T_base_camera_root"] = base_root.tolist()
         result["T_camera_root_color_optical"] = (np.linalg.inv(base_root) @ base_optical).tolist()
         result["publish_tf_command"] = shlex.join(command)
-        # con il ponte da Windows non c'e' camera_link: la TF va pubblicata direttamente fino al frame ottico
+        # per un driver che non pubblica camera_link: la TF va pubblicata direttamente fino al frame ottico
         xyz, quat = base_optical[:3, 3], matrix_to_quat(base_optical[:3, :3])
         command = ["ros2", "run", "tf2_ros", "static_transform_publisher"]
         for key, value in zip(("x", "y", "z", "qx", "qy", "qz", "qw"), [*xyz, *quat]):
@@ -179,7 +179,7 @@ def main() -> int:
           f"{'SI' if result['verified_on_new_poses'] else 'NO (la pipeline la rifiutera)'}")
     if "publish_tf_command" in result:
         print("TF per realsense2_camera:  " + result["publish_tf_command"])
-        print("TF col ponte da Windows:   " + result["publish_tf_command_optical"])
+        print("TF senza camera_link:     " + result["publish_tf_command_optical"])
     return 0 if result["verified_on_new_poses"] else 2
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Apre in tmux (dentro il container) i tre processi del mirror come fa third_party/medrob_iiwa_kit/scripts/open_mirror_windows.sh con
 # gnome-terminal, che nel container non c'e': R = driver lbr-stack (dominio 30), S = finestra del mirror + twin PyBullet (dominio 87),
-# M = nodo sim_to_real_mirror. Le finestre grafiche (Qt) escono su WSLg. Poi avvia LBRServer sulla smartPAD (docs/robot-reale-fri.md).
+# M = nodo sim_to_real_mirror. Le finestre grafiche (Qt) escono sullo schermo del PC (X11). Poi avvia LBRServer sulla smartPAD (docs/robot-reale-fri.md).
 #   bash scripts/robot_tmux.sh           # crea la sessione "medrob" e si attacca; Ctrl-b d per staccarsi, `tmux kill-session -t medrob` per fermare tutto
 set -eo pipefail
 P="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"

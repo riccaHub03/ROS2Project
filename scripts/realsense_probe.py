@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Diagnosi di una camera RealSense: la vede? Con che collegamento USB? Arrivano davvero i frame?
 
-Va lanciato dove la camera e' collegata e ha i driver (su un PC Windows: il Python di Windows, venv o conda,
-con `bash scripts/rs_windows.sh scripts/realsense_probe.py`).
+Va lanciato nel container (ha pyrealsense2 e vede la camera USB del PC), con realsense2_camera spento.
 Prova, per qualche secondo ciascuno, solo colore, solo profondita' e i due insieme, scegliendo profili che il
 collegamento attuale supporta, e dice quanti frame al secondo arrivano.
 
@@ -96,7 +95,7 @@ def main() -> int:
     dev = wait_for_device(2.0)
     if dev is None:
         print("Nessuna RealSense trovata. Controlla che sia collegata e che nessun altro programma la stia usando")
-        print("(RealSense Viewer, usbipd attach verso WSL).")
+        print("(RealSense Viewer, realsense2_camera).")
         return 1
     if args.reset:
         print("Reset hardware della camera...")
@@ -157,7 +156,7 @@ def main() -> int:
         print("ESITO: il colore trasmette, la profondita' no. Tipico del collegamento USB 2: cambia porta o cavo.")
         return 0
     print("ESITO: la camera e' vista ma NON trasmette. Non e' un problema di installazione: e' il collegamento")
-    print("(cavo o porta USB) oppure un filtro USB di Windows (USBPcap, VBoxUSBMon di usbipd). Prova --reset,")
+    print("(cavo o porta USB). Prova --reset,")
     print("poi un altro cavo/porta.")
     return 2
 

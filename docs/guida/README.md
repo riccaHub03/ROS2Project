@@ -12,7 +12,7 @@ Una pagina per ogni pezzo dell'attrezzatura. Ogni pagina ha sempre le stesse sez
 | # | Sezione | In una riga |
 |---|---|---|
 | 1 | [Ollama (Qwen)](01-ollama.md) | dalla frase al piano; revisione della maschera. HTTP, porta 11434 |
-| 2 | [Camera RealSense D456](02-camera-realsense.md) | colore, profondità allineata, calibrazione intrinseca e mano-occhio. USB 3, ponte TCP 50551, ROS 2 |
+| 2 | [Camera RealSense D456](02-camera-realsense.md) | colore, profondità allineata, calibrazione intrinseca e mano-occhio. USB 3, ROS 2 |
 | 3 | [SAM 3](03-sam3.md) | la maschera dello strumento dal suo nome. Libreria nel container, pesi locali |
 | 4 | [KUKA LBR iiwa 7](04-kuka.md) | rete, FRI, **modalità T1/AUT**, driver, movimento. Ethernet X66, UDP 30200 ogni 10 ms |
 | 5 | [Pinza Robotiq 2F-140](05-pinza.md) | come la conosce il software; oggi azionata a mano |
@@ -23,16 +23,14 @@ Installazione dell'ambiente (Docker, versioni, scelte): [docs/installazione.md](
 **Guida ufficiale in PDF** (tutta la pipeline, comunicazioni, nodi e topic, con schemi):
 [guida_ufficiale/guida_pipeline.pdf](../guida_ufficiale/guida_pipeline.pdf). Sorgente LaTeX accanto; si ricompila con
 `conda run -n latex-env tectonic docs/guida_ufficiale/guida_pipeline.tex` (ambiente conda `latex-env` con Tectonic).
-Approfondimenti tecnici: [robot reale e FRI](../robot-reale-fri.md) · [RealSense](../realsense.md) ·
+Approfondimenti tecnici: [robot reale e FRI](../robot-reale-fri.md) ·
 [revisione LLM](../segmentation-llm.md) · [GraspGen](../graspgen.md) · [kit del laboratorio](../../third_party/medrob_iiwa_kit/README.md).
 
 ## Dove si lancia (legenda usata in tutte le pagine)
 
 | Sigla | Dove | Come ci si arriva |
 |---|---|---|
-| **Windows** | PowerShell o app di Windows | — |
-| **WSL** | terminale Linux del portatile Windows | si apre "Ubuntu" / `wsl`; vede anche Windows (`powershell.exe`, `usbipd.exe`) |
-| **host** | il PC Ubuntu del laboratorio, fuori dal container | terminale normale |
+| **PC** | il PC con Ubuntu, fuori dal container (questo branch, `pc-linux`; per Windows + WSL c'è il branch `windows-wsl`) | terminale normale |
 | **container** | il container ROS 2 del progetto (`/workspace`) | `bash scripts/docker_shell.sh`; per il robot e la camera **in ogni terminale** `source scripts/robot_env.sh` |
 | **PC GPU** | il PC con la scheda NVIDIA che ospita GraspGen | SSH |
 | **smartPAD** | il pannello del KUKA | — |
@@ -44,13 +42,13 @@ fine la pipeline.
 
 | # | Dove | Comando | Pagina |
 |---|---|---|---|
-| 0 | WSL o host | `python3 scripts/check_connections.py`: camera USB, cavo e IP del robot, rete WSL, firewall, ping | [2](02-camera-realsense.md), [4](04-kuka.md) |
-| 1 | host / Windows | `bash scripts/run_ollama.sh` (o Ollama per Windows), terminale dedicato | [1](01-ollama.md) |
+| 0 | PC | `python3 scripts/check_connections.py`: camera USB, cavo e IP del robot, firewall, ping | [2](02-camera-realsense.md), [4](04-kuka.md) |
+| 1 | PC | `bash scripts/run_ollama.sh`, terminale dedicato | [1](01-ollama.md) |
 | 2 | PC GPU (+ tunnel) | `docker start ros2project-graspgen`; da un altro PC `ssh -N -L 5556:127.0.0.1:5556 …` | [6](06-graspgen.md) |
 | 3 | container | driver: `ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7` (o `bash scripts/robot_tmux.sh`) | [4](04-kuka.md) |
 | 4 | smartPAD | LBRServer: 10 ms, 192.168.10.11, POSITION_CONTROL, POSITION; **T1**: consenso + Start tenuti; **AUT**: Start | [4](04-kuka.md#modalità-t1-t2-aut) |
-| 5 | WSL + container | camera: `python3 scripts/realsense_bridge.py ros` (container) e `bash scripts/rs_windows.sh scripts/realsense_bridge.py send` (WSL); su Ubuntu `ros2 launch realsense2_camera rs_launch.py align_depth.enable:=true` | [2](02-camera-realsense.md) |
-| 6 | container | TF della calibrazione, terminale dedicato: `publish_tf_command` di `data/calibration/handeye_result.yaml` con `realsense2_camera`, `publish_tf_command_optical` col ponte (file creati da `scripts/import_lab_calibration.py`) | [2](02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla) |
+| 5 | container | camera: `ros2 launch realsense2_camera rs_launch.py camera_namespace:=/ align_depth.enable:=true rgb_camera.color_profile:=1280x720x15 depth_module.depth_profile:=848x480x15` | [2](02-camera-realsense.md) |
+| 6 | container | TF della calibrazione, terminale dedicato: `publish_tf_command` di `data/calibration/handeye_result.yaml` (file creati da `scripts/import_lab_calibration.py`) | [2](02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla) |
 | 7 | container | `bash scripts/check_all.sh --llm-model qwen3.5:4b` (servizi, calibrazione, robot, camera) | tutte |
 | 8 | container | la pipeline (sotto) | tutte |
 
@@ -108,14 +106,11 @@ Tabella completa per ogni programma: [4. KUKA](04-kuka.md#modalità-t1-t2-aut).
 | `pipeline/plan.py` | 1 | stadio `plan` |
 | `pipeline/real/refine.py`, `config/segmentation_rules.md` | 1, 3 | stadio `refine` e le sue regole |
 | `scripts/realsense_probe.py` | 2 | diagnosi della camera (USB, fotogrammi al secondo) |
-| `scripts/rs_windows.sh` | 2 | lancia gli script col Python di Windows da WSL |
-| `scripts/realsense_bridge.py` | 2 | ponte dal vivo Windows → container |
 | `scripts/realsense_record.py`, `scripts/bag_export.py` | 2 | registrazioni `.db3` e loro esportazione |
 | `scripts/calibrate_camera.py` | 2 | intrinseche con la scacchiera |
 | `third_party/iiwa_d456_calibration/` | 2, 4 | **procedura ufficiale** di calibrazione del laboratorio (procedura guidata, raccolta, calcolo, verifica) |
 | `scripts/import_lab_calibration.py`, `config/calibration/lab_cell_20261203.json` | 2 | risultato del laboratorio → file della pipeline; calibrazione in uso (3/12) |
 | `scripts/calibrate_hand_eye.py` | 2, 4 | alternativa: mano-occhio del progetto (`collect`, `solve`) |
-| `requirements-calibration.txt` | 2 | pacchetti del Python di Windows |
 | `scripts/download_sam3.py` | 3 | pesi di SAM 3 in `data/external/sam3-prepared` |
 | `pipeline/real/segment.py`, `pipeline/common/vision.py` | 3 | stadio `segment` e caricamento di SAM 3 |
 | `scripts/docker_shell.sh` | indice | costruisce l'immagine (`build`) ed entra nel container |
