@@ -596,25 +596,113 @@ per passare immagini di qualche megabyte fra due nodi ROS sullo stesso PC; lo us
 
 \subsection{Docker: immagine, container, volumi}\label{sec:docker}
 
-Un \defi{container} è un insieme di processi che il kernel Linux isola dal resto: hanno un proprio file system, propri utenti e,
-se richiesto, una propria rete. Nascono da un'\defi{immagine}, un file system pronto (Ubuntu 22.04 + ROS~2 Humble + le librerie del
-progetto, circa 8~GB) costruita una volta dal \code{docker/Dockerfile}. Un \defi{volume} (\cl{-v cartella:/workspace}) rende visibile
-dentro il container una cartella del PC: il \textbf{codice non è nell'immagine}, sta nella cartella del progetto ed è montato in
-\code{/workspace}. Le opzioni usate dal progetto:
+\subsubsection{Che cos'è un container}
 
-\begin{longtable}{@{}P{3.6cm}P{12.4cm}@{}}
+Un \defi{container} non è una macchina virtuale: i suoi programmi sono \textbf{processi normali}, che girano sul kernel Linux della
+macchina che li ospita%
+. Il kernel li \textbf{isola} con i \defi{namespace}: per ogni risorsa il processo può vedere la versione della macchina o una
+versione privata. Docker, se non gli si dice altro, crea per il container una versione privata di tutto:
+
+\begin{longtable}{@{}P{2.2cm}P{7.4cm}P{6.4cm}@{}}
 \toprule
-\textbf{Opzione} & \textbf{Effetto} \\ \midrule\endhead
-\code{--network} \code{host} & niente rete separata: il container usa le interfacce della macchina che lo ospita. Un pacchetto FRI che arriva alla scheda arriva al driver senza traduzioni di indirizzi, e \code{127.0.0.1} è lo stesso dentro e fuori \\
-\code{--ipc} \code{host} & niente \code{/dev/shm} separato: il container usa la memoria condivisa della macchina (gigabyte) invece dei 64~MB predefiniti di Docker \\
-\code{-v} & le cartelle montate (progetto%
-, \code{/dev} per la camera, il socket X11 per le finestre
-) \\
+\textbf{Namespace} & \textbf{Che cosa isola} & \textbf{Nel nostro container} \\ \midrule\endhead
+\code{mnt} & il file system: il container vede i file dell'immagine, non quelli della macchina & privato (più le cartelle montate con \code{-v}) \\
+\code{pid} & l'elenco dei processi: dentro, \code{ps} mostra solo i processi del container & privato \\
+\code{uts} & il nome della macchina (\emph{hostname}) & privato \\
+\code{user} & utenti e gruppi & l'utente \code{dev}, con lo stesso numero (UID 1000) dell'utente fuori: i file creati in \code{/workspace} restano tuoi \\
+\textbf{\code{net}} & schede di rete, indirizzi IP, porte, \code{127.0.0.1} & \textbf{condiviso} (\code{--network} \code{host}) \\
+\textbf{\code{ipc}} & la memoria condivisa (\code{/dev/shm}) e gli altri canali fra processi & \textbf{condiviso} (\code{--ipc} \code{host}) \\
 \bottomrule
 \end{longtable}
 
-La parola ``\textbf{host}'' in queste opzioni vuol dire \textbf{la macchina che ospita il container}:
+Il kernel è sempre quello della macchina: per questo il nostro container, che contiene Ubuntu 22.04 (la versione che ROS~2 Humble
+richiede), gira senza problemi su una macchina con un'altra versione di Linux%
+.
+
+\subsubsection{L'immagine: un file system a livelli}
+
+L'\defi{immagine} è il file system di partenza del container, \textbf{in sola lettura}. Si costruisce una volta da una ricetta,
+\code{docker/Dockerfile}: ogni istruzione (\code{RUN} \code{apt-get} \code{install} \dots, \code{COPY} \dots) produce un \defi{livello}
+(\emph{layer}) che contiene solo i file aggiunti o cambiati da quell'istruzione. L'immagine è la pila dei livelli. I nostri,
+misurati con \cl{docker history surgical-robotics}:
+
+\begin{longtable}{@{}P{9.2cm}P{2cm}P{4.4cm}@{}}
+\toprule
+\textbf{Livello} & \textbf{Peso} & \textbf{Da dove viene} \\ \midrule\endhead
+Ubuntu 22.04 di base & 0,09~GB & immagine ufficiale \code{osrf/ros:} \code{humble-desktop-full} \\
+ROS~2 Humble ``core'' + strumenti di compilazione (\code{colcon}, \code{rosdep}) & 0,78~GB & idem \\
+ROS~2 Humble ``desktop'' e ``desktop-full'' (RViz, Gazebo, librerie grafiche e di visione) & 3,32~GB & idem \\
+pacchetti ROS e strumenti del progetto (\code{ros2_control} e controller, MoveIt, \code{realsense2_camera}, \code{ffmpeg}, \code{tmux}, strumenti di rete) & 0,27~GB & nostro Dockerfile \\
+PyTorch per CPU (per SAM~3) & 0,99~GB & nostro Dockerfile \\
+altre librerie Python (\code{transformers}, PyBullet, \code{pyrealsense2}, ZeroMQ, \dots, da \code{docker/requirements-container.txt}) & 0,65~GB & nostro Dockerfile \\
+\midrule
+totale dei livelli estratti & \textbf{6,1~GB} & \\
+\bottomrule
+\end{longtable}
+
+\cl{docker image ls} mostra 7,8~GB perché conta anche i livelli in forma compressa, che l'archivio di immagini di Docker
+(\emph{containerd}) conserva accanto a quelli estratti. Gli 8~GB stanno \textbf{una volta sola} sul disco%
+, in \code{/var/lib/docker}%
+: un container nuovo non li copia. Due immagini che partono dalla stessa base condividono i livelli comuni.
+
+\begin{perche}[: perché un'immagine e non un'installazione sul PC]
+ROS~2 Humble vuole Ubuntu 22.04 e versioni precise di centinaia di pacchetti. Nell'immagine sono fissate una volta per tutte (la base
+è indicata con la sua impronta \code{sha256}, i pacchetti ROS con la versione \code{0.10.0}): ogni PC che costruisce l'immagine ottiene
+lo stesso ambiente, e il sistema del PC resta pulito.
+\end{perche}
+
+\subsubsection{Il container: un livello scrivibile in più}
+
+Quando si crea un container, Docker mette sopra i livelli dell'immagine un livello \textbf{vuoto e scrivibile}. Leggere un file legge
+dal livello più alto che lo contiene; modificarlo lo copia prima nel livello scrivibile (\defi{copy-on-write}). L'immagine non cambia
+mai. Il nostro \code{surgical_ros2} ha scritto finora 4~MB nel suo livello.
+
+\begin{longtable}{@{}P{6.6cm}P{9.4cm}@{}}
+\toprule
+\textbf{Azione} & \textbf{Che cosa succede} \\ \midrule\endhead
+\cl{docker run ...} & crea il container (livello scrivibile vuoto + opzioni) e lo avvia. \textbf{Le opzioni si decidono qui e non si cambiano più} \\
+\cl{docker stop} / \cl{docker start} & ferma / riavvia i processi; il livello scrivibile resta \\
+\cl{docker exec -it surgical_ros2 bash} & apre un altro terminale nello stesso container (è quello che fa \code{docker_shell.sh} le volte successive) \\
+\cl{docker rm surgical_ros2} & cancella il container e il suo livello scrivibile: si perde ciò che è stato installato \textbf{dentro} (per esempio con \code{pip}), non i file in \code{/workspace} \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Volumi: il codice resta fuori}
+
+Un \defi{volume} (\cl{-v cartella:/workspace}) fa vedere dentro il container una cartella della macchina: non è una copia, sono gli
+stessi file. Il progetto (codice, \code{ROS2_workspace} compilato, pesi di SAM~3, dati delle prove) sta nella cartella del progetto
+sul PC
+e appare in \code{/workspace}. Per questo il container si può cancellare e ricreare senza perdere niente, e l'immagine non contiene il
+codice: cambiare il codice non richiede di ricostruirla.
+
+\subsubsection{Le due opzioni ``host''}
+
+La parola ``\textbf{host}'' vuol dire \textbf{la macchina che ospita il container}:
 nel nostro caso il PC. Non è un terzo posto.
+Le due opzioni toccano due namespace diversi e servono a due cose diverse:
+
+\begin{longtable}{@{}P{2.4cm}P{6.6cm}P{7cm}@{}}
+\toprule
+\textbf{Opzione} & \textbf{Che cosa cambia} & \textbf{Senza, che cosa succederebbe} \\ \midrule\endhead
+\code{--network} \code{host} & il container usa \textbf{le schede di rete della macchina}: stesse interfacce, stessi IP, stesse porte, stesso \code{127.0.0.1}. Riguarda tutto ciò che passa da un socket: FRI (UDP 30200), DDS su UDP, Ollama (11434), il tunnel di GraspGen (5556)%
+& Docker darebbe al container una rete privata (172.17.x.x) dietro una traduzione di indirizzi (NAT). I pacchetti del KUKA andrebbero inoltrati a mano (\cl{-p 30200:30200/udp}) e passerebbero da un passaggio in più; \code{127.0.0.1} dentro sarebbe il container stesso, quindi Ollama e il tunnel andrebbero cercati a un altro indirizzo; la scoperta automatica di DDS non attraverserebbe la rete privata \\
+\code{--ipc} \code{host} & il container usa \textbf{la memoria condivisa della macchina} (\code{/dev/shm}, grande quanto serve). Riguarda solo i dati passati fra processi attraverso la RAM: per noi i messaggi DDS grandi, cioè le immagini (§\ref{sec:shm}) & \code{/dev/shm} privato da \textbf{64~MB}: con segmenti DDS da 16~MB per processo bastano 3--4 nodi. Il driver si collega al robot, ma i suoi controller muoiono e \code{/lbr/joint_states} non arriva (il problema del 16/12, §\ref{sec:container}) \\
+\bottomrule
+\end{longtable}
+
+\begin{perche}[: perché le due opzioni vanno insieme]
+Si potrebbe ingrandire \code{/dev/shm} privato con \cl{--shm-size=1g} invece di condividerlo. Ma con \code{--network} \code{host} tutti i
+processi, dentro e fuori dal container, hanno lo stesso IP: Fast DDS li considera ``sulla stessa macchina'' e prova a parlarsi con la
+memoria condivisa. Se la memoria condivisa non è la stessa, quei messaggi non arrivano mai e non c'è nessun errore chiaro. Con
+\code{--network} \code{host} si usa quindi sempre anche \code{--ipc} \code{host}.
+\end{perche}
+
+\begin{cmd}{cPC}
+docker image ls                                    # le immagini e quanto pesano
+docker ps -a --size                                # i container (anche fermi) e quanto hanno scritto
+docker system df                                   # spazio occupato da immagini, container e cache di costruzione
+docker inspect surgical_ros2 --format '{{.HostConfig.NetworkMode}} {{.HostConfig.IpcMode}}'   # deve dire: host host
+\end{cmd}
 
 % ------------------------------------------------------------------------------------------------
 \subsection{ROS 2: nodi, topic, messaggi}\label{sec:ros}
@@ -684,6 +772,38 @@ ROS~2 non ha un server centrale. Sotto c'è \defi{DDS} (\emph{Data Distribution 
 un \defi{partecipante} che all'avvio annuncia sé stesso e i suoi topic (\defi{discovery}); quando un publisher e un subscriber dello
 stesso topic e tipo si trovano, DDS li collega e da lì i messaggi viaggiano \textbf{direttamente} da processo a processo.
 
+\textbf{DDS è un protocollo o un programma?} Né un server né un processo a sé:
+\begin{itemize}
+  \item DDS è uno \textbf{standard} (dell'OMG, \emph{Object Management Group}) che fissa due cose: le funzioni che un programma usa per
+        pubblicare e sottoscrivere, e il \textbf{protocollo} con cui i partecipanti si parlano, \defi{RTPS} (\emph{Real-Time
+        Publish-Subscribe}), che viaggia su UDP;
+  \item \textbf{Fast DDS} (di eProsima; prima si chiamava Fast RTPS, da cui il nome della variabile \code{FASTRTPS_DEFAULT_PROFILES_FILE})
+        è una \textbf{libreria} che realizza lo standard. Viene caricata \textbf{dentro ogni processo} ROS. Non c'è niente da avviare a
+        parte i nodi: chiusi i nodi, DDS non c'è più.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  l/.style={draw=#1,fill=#1!10,minimum width=42mm,minimum height=5.5mm,align=center},
+  ar/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]},thick}]
+  \foreach \x/\nm/\cd/\lib in {0/driver/{\texttt{ros2\_control\_node} (C++)}/rclcpp,9/pipeline/{\texttt{fri\_stream.py} (Python)}/rclpy} {
+    \node[l=cCont] at (\x,2.2) {codice del nodo\\\cd};
+    \node[l=cTitle] at (\x,1.45) {\texttt{\lib}: libreria client di ROS};
+    \node[l=cTitle] at (\x,0.9) {\texttt{rcl} + \texttt{rmw\_fastrtps\_cpp}};
+    \node[l=cWSL] at (\x,0.35) {Fast DDS (libreria)};
+    \node[font=\sffamily\bfseries\scriptsize,anchor=south] at (\x,2.65) {processo ``\nm''};
+    \draw[black!50,rounded corners=3pt] (\x-2.35,0) rectangle (\x+2.35,2.95);
+  }
+  \draw[ar,cWSL] (2.35,0.75) -- node[above]{memoria condivisa} (6.65,0.75);
+  \draw[ar,cWSL] (2.35,0.35) -- node[below]{UDP 127.0.0.1, RTPS} (6.65,0.35);
+\end{tikzpicture}
+\end{center}
+
+Ogni nodo ``parla ROS'' (\code{create_publisher}, \code{publish}); \code{rmw} (\emph{ROS middleware}) traduce in chiamate DDS; Fast
+DDS serializza il messaggio e lo consegna per memoria condivisa o per UDP. L'unico processo in più che si incontra è il
+\code{ros2} \code{daemon}: lo avviano da soli i comandi come \cl{ros2 topic list} per ricordare i partecipanti già scoperti e rispondere
+più in fretta. I nodi non ne hanno bisogno; se i comandi mostrano nodi che non esistono più: \cl{ros2 daemon stop}.
+
 \begin{longtable}{@{}P{4.3cm}P{11.7cm}@{}}
 \toprule
 \textbf{Impostazione} & \textbf{Valore e perché} \\ \midrule\endhead
@@ -708,12 +828,24 @@ segmenti lasciati da programmi chiusi male.
 
 \subsection{TF: l'albero dei sistemi di riferimento}\label{sec:tf-base}
 
-\defi{TF} è il modo standard di ROS per sapere dove sta ogni frame rispetto agli altri. Ogni trasformazione è un messaggio
-\code{geometry_msgs/TransformStamped} (frame padre, frame figlio, traslazione, quaternione, istante) sui topic \code{/tf} (pose che
-cambiano, ripubblicate di continuo) o \code{/tf_static} (pose fisse, pubblicate una volta). Insieme formano un \textbf{albero}: per
-avere la posa di un frame rispetto a un altro, la libreria \code{tf2} compone le trasformazioni lungo il percorso, \textbf{all'istante
-richiesto} (interpola fra i messaggi vicini). Nel progetto l'albero ha due rami che partono da \code{lbr_link_0}: il robot (dai giunti,
-§\ref{sec:fri-topic}) e la camera (dalla calibrazione, §\ref{sec:tf-cam}).
+\defi{TF} sta per \emph{transform}, trasformazione: è il nome della libreria di ROS (oggi \code{tf2}, la seconda versione) che
+sa dove sta ogni sistema di riferimento rispetto agli altri. Due parole:
+\begin{itemize}
+  \item un \defi{frame} è un sistema di riferimento, cioè un'origine e tre assi, attaccato a qualcosa: \code{lbr_link_0} alla base,
+        \code{lbr_link_ee} alla flangia, \code{camera_color_optical_frame} al sensore RGB della camera;
+  \item la \defi{trasformazione} da un frame \emph{padre} a un frame \emph{figlio} è la posa del figlio vista dal padre
+        (§\ref{sec:pose}): una traslazione e una rotazione, cioè una matrice $4\times4$.
+\end{itemize}
+Ogni trasformazione viaggia come messaggio \code{geometry_msgs/TransformStamped} (padre, figlio, traslazione, rotazione come
+quaternione, istante) sul topic \code{/tf} (pose che cambiano, ripubblicate di continuo) o \code{/tf_static} (pose fisse, pubblicate
+una volta). Ogni frame ha un solo padre, quindi tutte insieme formano un \textbf{albero}. Per avere la posa di un frame rispetto a un
+altro, \code{tf2} trova il percorso nell'albero e moltiplica le matrici lungo il percorso, \textbf{all'istante richiesto} (interpola fra
+i messaggi vicini).
+
+Esempi dal progetto. La posa della flangia nella base: il percorso è \code{lbr_link_0} $\rightarrow$ \code{lbr_link_1} $\rightarrow
+\dots \rightarrow$ \code{lbr_link_7} $\rightarrow$ \code{lbr_link_ee}, otto matrici che \code{robot_state_publisher} ricalcola dagli
+angoli dei giunti a ogni messaggio di \code{/lbr/joint_states} (§\ref{sec:fri-topic}). La posa della camera nella base: una
+trasformazione statica, la calibrazione (§\ref{sec:tf-cam}). La cattura chiede a \code{tf2} entrambe all'istante dell'immagine.
 
 \subsection{ros2\_control: come un driver diventa nodi e topic}\label{sec:ros2control}
 
