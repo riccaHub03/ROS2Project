@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Prepara il workspace ROS 2 del robot REALE nel container: lbr-stack con FRI 1.16 in ROS2_workspace/ + il kit medrob_iiwa_kit.
-#   bash scripts/ros2_setup.sh              (dentro il container; 10-20 minuti la prima volta, e' ripetibile)
-#   JOBS=2 bash scripts/ros2_setup.sh       (meno compilazioni in parallelo)
-#   SKIP_ROSDEP=1 bash scripts/ros2_setup.sh
+#   bash scripts/container/ros2_setup.sh              (dentro il container; 10-20 minuti la prima volta, e' ripetibile)
+#   JOBS=2 bash scripts/container/ros2_setup.sh       (meno compilazioni in parallelo)
+#   SKIP_ROSDEP=1 bash scripts/container/ros2_setup.sh
 # Un workspace gia' compilato con FRI 1.15 viene riportato a 1.16 (stesse cartelle, fri al ramo 1.16, ricompilazione).
-# Poi, in ogni terminale per il robot:  source scripts/robot_env.sh
+# Poi, in ogni terminale per il robot:  source scripts/container/robot_env.sh
 set -eo pipefail
-P="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+P="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 KIT="$P/third_party/medrob_iiwa_kit"
 WS="$P/ROS2_workspace"
 JOBS="${JOBS:-4}"
@@ -14,7 +14,7 @@ SKIP_KEYS="gz_ros2_control ros_gz_sim ros_gz_bridge moveit_planners moveit_plann
 step() { printf '\n==== %s\n' "$*"; }
 
 step "0/5 controlli"
-[ -f /opt/ros/humble/setup.bash ] || { echo "ROS 2 Humble non trovato: lancia questo script dentro il container (bash scripts/docker_shell.sh)"; exit 1; }
+[ -f /opt/ros/humble/setup.bash ] || { echo "ROS 2 Humble non trovato: lancia questo script dentro il container (bash scripts/wsl/docker_shell.sh)"; exit 1; }
 [ -d "$KIT/ros2_ws" ] || { echo "manca $KIT: il subtree del kit non e' stato importato"; exit 1; }
 # ambiente pulito: solo Humble, poi il workspace appena compilato
 unset AMENT_PREFIX_PATH COLCON_PREFIX_PATH CMAKE_PREFIX_PATH PYTHONPATH LD_LIBRARY_PATH
@@ -68,7 +68,7 @@ LBR_WS="$WS" source "$KIT/scripts/env.sh"
 /usr/bin/python3 "$KIT/scripts/configure_assets.py"
 cat <<MSG
 
-Pronto. In ogni terminale per il robot:   source $P/scripts/robot_env.sh
+Pronto. In ogni terminale per il robot:   source $P/scripts/container/robot_env.sh
 Prova senza robot (hardware finto):       bash $KIT/scripts/test_twin_program_mock.sh
 Controlli: python3 -m pipeline.real.checks all   (rete, driver, camera, calibrazione, servizi)
 MSG

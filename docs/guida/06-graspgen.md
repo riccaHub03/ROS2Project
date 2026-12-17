@@ -26,20 +26,20 @@ deproject (nuvola nel frame della base) ─► grasp (GraspGen) ─► simulate 
 
 | File | Dove si lancia | Funzione | Varianti e opzioni (predefinito) |
 |---|---|---|---|
-| `scripts/graspgen_demos.sh` | PC con la GPU | tutto il ciclo di vita del server | `init` submodule · `check-gpu` driver, Docker, passaggio della GPU · `models` scarica checkpoint · `check-models` · `build` immagine CUDA 12.1 · `smoke-gpu` · **`server`** avvia il server con le impronte · `shell` · `demo-pc` / `demo-mesh` / `demo-scene` demo ufficiali. Variabili: `GRASPGEN_PORT` (**5556**), `GRASPGEN_IMAGE`, `GRASPGEN_MODELS` |
+| `scripts/gpu/graspgen_demos.sh` | PC con la GPU | tutto il ciclo di vita del server | `init` submodule · `check-gpu` driver, Docker, passaggio della GPU · `models` scarica checkpoint · `check-models` · `build` immagine CUDA 12.1 · `smoke-gpu` · **`server`** avvia il server con le impronte · `shell` · `demo-pc` / `demo-mesh` / `demo-scene` demo ufficiali. Variabili: `GRASPGEN_PORT` (**5556**), `GRASPGEN_IMAGE`, `GRASPGEN_MODELS` |
 | `docker start ros2project-graspgen` | PC con la GPU | riavvia il container del server già creato | — |
 | `config/graspgen.yaml` | — | server, inferenza, limiti della nuvola, modello di pinza | vedi la tabella dei parametri |
 | `run_pipeline_real.py` | container | stadi `grasp` e `simulate` dentro la catena | `--grasp-backend graspgen\|pca` (**graspgen** nella pipeline reale) · `--graspgen-host` · `--graspgen-port` · `--graspgen-timeout-ms` · `--graspgen-config` · `--stop-after grasp` (si ferma alle prese) · `--simulate-deposit` (simula anche il deposito: serve allo stadio `robot`) · `--sim-grasp-attempts` (**3**) · `--sim-video` · `--evidence-video` |
 | `pipeline/graspgen/` | — | client (`client.py`), adattatore (`backend.py`), server con le impronte (`server.py`), import di nuvole (`import_cloud.py`) | `python3 -m pipeline.graspgen.import_cloud --help` |
-| `scripts/diagnose_graspgen_geometry.py`, `scripts/diagnose_graspgen_path.py` | container | diagnosi delle prese (assi, TCP) e del percorso simulato | `--help` |
-| `scripts/check_services.sh` | container | server GraspGen **raggiungibile** | `--graspgen-host` · `--graspgen-port` |
+| `scripts/container/diagnose_graspgen_geometry.py`, `scripts/container/diagnose_graspgen_path.py` | container | diagnosi delle prese (assi, TCP) e del percorso simulato | `--help` |
+| `scripts/container/check_services.sh` | container | server GraspGen **raggiungibile** | `--graspgen-host` · `--graspgen-port` |
 
 ### Comandi tipici
 
 ```bash
 # sul PC con la GPU
 docker start ros2project-graspgen            # se il container esiste ed è fermo
-bash scripts/graspgen_demos.sh server        # oppure il server in primo piano, con i controlli di integrità
+bash scripts/gpu/graspgen_demos.sh server        # oppure il server in primo piano, con i controlli di integrità
 # su un altro PC, in un terminale dedicato
 ssh -N -L 5556:127.0.0.1:5556 <utente>@<pc-gpu>
 # nel container: catena fino alle prese, senza movimento
@@ -66,8 +66,8 @@ python3 run_pipeline_real.py --source ros2 ... --grasp-backend graspgen --stop-a
 ## Verifica
 
 ```bash
-bash scripts/graspgen_demos.sh check-gpu                 # sul PC con la GPU, la prima volta
-bash scripts/check_services.sh --llm-model qwen3.5:4b    # nel container: riga "GraspGen: server"
+bash scripts/gpu/graspgen_demos.sh check-gpu                 # sul PC con la GPU, la prima volta
+bash scripts/container/check_services.sh --llm-model qwen3.5:4b    # nel container: riga "GraspGen: server"
 ```
 
 Nella cartella della prova: `grasp_graspgen.json` (prese e punteggi), poi il percorso simulato

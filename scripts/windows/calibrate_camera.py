@@ -4,10 +4,10 @@
 Dipendenze: numpy, PyYAML e opencv-python (con GUI, NON la variante headless); pyrealsense2 per --realsense
 (vedi requirements-calibration.txt).
 
-  python scripts/calibrate_camera.py --realsense --size 640x480 --fps 15   # RealSense dal vivo (anche su Windows)
-  python3 scripts/calibrate_camera.py --device /dev/video4 --size 1280x720 # camera V4L2 su Linux
-  python3 scripts/calibrate_camera.py --video calib_video.mp4              # da un video gia' registrato
-  python3 scripts/calibrate_camera.py --video data/calibration/NOME/color.mp4  # colore esportato da un .db3
+  python scripts/windows/calibrate_camera.py --realsense --size 640x480 --fps 15   # RealSense dal vivo (anche su Windows)
+  python3 scripts/windows/calibrate_camera.py --device /dev/video4 --size 1280x720 # camera V4L2 su Linux
+  python3 scripts/windows/calibrate_camera.py --video calib_video.mp4              # da un video gia' registrato
+  python3 scripts/windows/calibrate_camera.py --video data/calibration/NOME/color.mp4  # colore esportato da un .db3
 
 `--pattern` sono gli angoli INTERNI della scacchiera (colonne x righe): una scacchiera di 10x7 quadrati ha 9x6 angoli.
 
@@ -71,7 +71,7 @@ class RealSenseSource:
 
         devs = rs.context().query_devices()
         if not len(devs):
-            sys.exit("Nessuna RealSense trovata (diagnosi: scripts/realsense_probe.py).")
+            sys.exit("Nessuna RealSense trovata (diagnosi: scripts/windows/realsense_probe.py).")
         w, h = parse_pair(args.size, "x")
         fps = args.fps
         avail = set()
@@ -241,7 +241,7 @@ def main() -> int:
                 break
             if gui:
                 blank = np.zeros((size[1], size[0], 3), np.uint8)
-                put(blank, "nessun frame dalla camera (diagnosi: scripts/realsense_probe.py)", 30, (80, 80, 255))
+                put(blank, "nessun frame dalla camera (diagnosi: scripts/windows/realsense_probe.py)", 30, (80, 80, 255))
                 cv2.imshow("Calibrazione camera", blank)
                 if (cv2.waitKey(30) & 0xFF) in (ord("q"), 27):
                     break

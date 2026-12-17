@@ -17,7 +17,7 @@ REVISION = "5b7f9189cb26197a4f6850937a1ee4ce667a3577"
 def prepared_description():
     source = ROOT / "data/external/robotiq-prepared/description.json"
     if not source.is_file():
-        raise ValueError("Prepare the official gripper: python3 scripts/prepare_robotiq_description.py")
+        raise ValueError("Prepare the official gripper: python3 scripts/container/prepare_robotiq_description.py")
     metadata = json.loads(source.read_text())
     urdf = Path(metadata["urdf"])
     if not urdf.is_absolute():

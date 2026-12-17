@@ -8,7 +8,7 @@ from pathlib import Path
 def official_client_class(submodule):
     source = Path(submodule) / "grasp_gen/serving/zmq_client.py"
     if not source.is_file():
-        raise RuntimeError("GraspGen submodule missing: bash scripts/graspgen_demos.sh init")
+        raise RuntimeError("GraspGen submodule missing: bash scripts/gpu/graspgen_demos.sh init")
     spec = importlib.util.spec_from_file_location("ros2project_official_graspgen_client", source)
     module = importlib.util.module_from_spec(spec)
     try:

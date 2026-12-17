@@ -102,7 +102,7 @@ L'LLM **non sceglie da solo** quale oggetto prendere: interpreta il bersaglio ri
 
 ### Controllo del piano e limite osservato
 
-Il planner generale dispone anche di un fallback deterministico. Nel comando diretto della pipeline reale, `--require-llm` richiede il backend `ollama` senza fallback e `--expected-keyword` rifiuta una keyword diversa; la prova precedente usava controlli equivalenti in `scripts/test_clip.py`. Questo controllo non garantisce la correttezza semantica completa.
+Il planner generale dispone anche di un fallback deterministico. Nel comando diretto della pipeline reale, `--require-llm` richiede il backend `ollama` senza fallback e `--expected-keyword` rifiuta una keyword diversa; la prova precedente usava controlli equivalenti in `scripts/container/test_clip.py`. Questo controllo non garantisce la correttezza semantica completa.
 
 In una prova precedente Qwen aveva interpretato la frase italiana «Prendi le forbici dal vassoio 2 e mettile nel vassoio 1» come `scalpel`. Per questo il risultato va controllato e il test non va presentato come riconoscimento linguistico infallibile.
 
@@ -166,7 +166,7 @@ La prima prova sul frame 300 ha salvato 100 candidati. Per la simulazione è sta
 
 ## 7. Collegamento tra la clip e la cella simulata
 
-Il simulatore ordinario richiede dati coerenti con una propria cattura simulata; non era sufficiente passargli direttamente il report reale. È stato quindi aggiunto l'adattatore separato `scripts/test_clip_sim.py`. Esso legge i risultati salvati, controlla l'hash della nuvola rispetto al report GraspGen e verifica la provenienza del server. Il report originale non viene modificato e l'autorizzazione al moto fisico rimane falsa.
+Il simulatore ordinario richiede dati coerenti con una propria cattura simulata; non era sufficiente passargli direttamente il report reale. È stato quindi aggiunto l'adattatore separato `scripts/container/test_clip_sim.py`. Esso legge i risultati salvati, controlla l'hash della nuvola rispetto al report GraspGen e verifica la provenienza del server. Il report originale non viene modificato e l'autorizzazione al moto fisico rimane falsa.
 
 ### Trasformazione coerente di punti e prese
 
@@ -286,12 +286,12 @@ Eseguire i comandi dalla radice della repo. Ogni cartella di output indicata dev
 
 ```bash
 cd /home/alice/Desktop/ROS2Project/ROS2Project
-# Ollama per Windows acceso (su un PC Ubuntu, branch pc-linux: bash scripts/run_ollama.sh)
+# Ollama per Windows acceso (su un PC Ubuntu, branch pc-linux: bash scripts/pc/run_ollama.sh)
 ```
 
 ```bash
 cd /home/alice/Desktop/ROS2Project/ROS2Project
-bash scripts/graspgen_demos.sh server
+bash scripts/gpu/graspgen_demos.sh server
 ```
 
 ### A. Un comando: pipeline reale e deposito simulato
@@ -312,7 +312,7 @@ OLLAMA_HOST=127.0.0.1 .venv/bin/python run_pipeline_real.py \
 
 Un singolo avvio esegue `plan → real_capture → real_segmentation → real_deprojection → grasp → real_simulation_preview`: produce piano, cattura, overlay, maschera, nuvola, prese, report della simulazione e, se completata, video nella directory indicata. Nella pipeline reale GraspGen è ora il backend predefinito; nel comando rimane esplicito per chiarezza. Se manca Ollama o il bersaglio non corrisponde, la prova si ferma. Anche nel caso in cui la configurazione dichiari estrinseche verificate, per la sorgente clip `motion_safe` resta falso: scala, allineamento, distorsione e posa non sono certificati.
 
-Per il frame 0 cambiare `--frame-index 0` e usare un'altra cartella. La sorgente diretta elabora un indice per comando; `scripts/test_clip.py` rimane disponibile per una lista di indici. Una directory clip non vuota viene rifiutata per evitare di confondere prove vecchie e nuove. Il ritaglio indicato è adatto a questa clip, non a una scena generica. La camera dal vivo resta una sorgente separata, `--source ros2`, non verificata su hardware.
+Per il frame 0 cambiare `--frame-index 0` e usare un'altra cartella. La sorgente diretta elabora un indice per comando; `scripts/container/test_clip.py` rimane disponibile per una lista di indici. Una directory clip non vuota viene rifiutata per evitare di confondere prove vecchie e nuove. Il ritaglio indicato è adatto a questa clip, non a una scena generica. La camera dal vivo resta una sorgente separata, `--source ros2`, non verificata su hardware.
 
 ### B. Alternativa manuale: generare 200 nuovi candidati dalla stessa nuvola
 
@@ -330,7 +330,7 @@ cp data/outputs/clip_presentazione/{clip_input.json,plan.json,real_capture.json,
 
 ```bash
 MPLCONFIGDIR=/tmp/ros2project-mpl OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 \
-  .venv/bin/python scripts/test_clip_sim.py \
+  .venv/bin/python scripts/container/test_clip_sim.py \
   --run-dir data/outputs/clip_presentazione_200 \
   --out-dir data/outputs/clip_presentazione_sim \
   --omit-return --video

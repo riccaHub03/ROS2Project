@@ -4,11 +4,11 @@
 Legge il formato .db3 (rosbag2) che librealsense 2.59 e il RealSense Viewer producono, e i .bag delle versioni
 precedenti. Non serve la camera. Dipendenze: pyrealsense2, numpy, opencv-python (vedi requirements-calibration.txt).
 
-  python3 scripts/bag_export.py data/recordings/prova.db3
-  python3 scripts/bag_export.py data/recordings/prova.db3 --every 10 --out data/calibration/prova
+  python3 scripts/container/bag_export.py data/recordings/prova.db3
+  python3 scripts/container/bag_export.py data/recordings/prova.db3 --every 10 --out data/calibration/prova
 
 Produce in --out (default data/calibration/<nome della registrazione>):
-  color.mp4              video a colori, per scripts/calibrate_camera.py --video color.mp4
+  color.mp4              video a colori, per scripts/windows/calibrate_camera.py --video color.mp4
   intrinsics_factory.json  intrinseche di fabbrica del colore (punto di partenza, NON sostituiscono la calibrazione)
   frames/color_000123.png  un frame ogni --every, con la profondita' allineata al colore:
   frames/depth_000123.png  16 bit, millimetri (0 = nessuna misura)
@@ -131,7 +131,7 @@ def main() -> int:
     if n == 0:
         print("Nessun frame: il bag e' vuoto o non contiene il flusso colore.")
         return 1
-    print(f"Calibrazione: python3 scripts/calibrate_camera.py --video {out}/color.mp4 --pattern 9x6 --square-mm 25")
+    print(f"Calibrazione: python3 scripts/windows/calibrate_camera.py --video {out}/color.mp4 --pattern 9x6 --square-mm 25")
     return 0
 
 

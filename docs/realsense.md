@@ -12,10 +12,10 @@ camera USB ─► pyrealsense2 ─┬─ ponte TCP localhost:50551 ──► rea
 ```
 
 - **Windows possiede la camera.** È l'unica strada supportata da RealSense su questo tipo di PC: driver nativi,
-  nessun passaggio intermedio. Gli script si lanciano da WSL col Python di Windows (`scripts/rs_windows.sh`), che
+  nessun passaggio intermedio. Gli script si lanciano da WSL col Python di Windows (`scripts/wsl/rs_windows.sh`), che
   lavora nella cartella del progetto e ci salva i file.
 - **Il container riceve i fotogrammi e pubblica i topic.** Dal vivo li porta il ponte
-  (`scripts/realsense_bridge.py`); da una registrazione li ripubblica il driver ROS 2 `realsense2_camera`. In
+  (`scripts/windows/realsense_bridge.py`); da una registrazione li ripubblica il driver ROS 2 `realsense2_camera`. In
   entrambi i casi i topic sono quelli di un driver camera, quindi la pipeline non cambia.
 - **Perché la camera non va direttamente nel container.** La USB arriverebbe a WSL solo con `usbipd` (protocollo
   USB/IP su una rete virtuale). RealSense non supporta WSL2; nelle prove la camera veniva vista ma non arrivavano
@@ -44,9 +44,9 @@ registrazioni si leggono uguali su Windows e nel container.
 
    Poi, in WSL nella radice del progetto, si installano i pacchetti con il Python appena creato:
    ```bash
-   bash scripts/rs_windows.sh -m pip install -r requirements-calibration.txt
+   bash scripts/wsl/rs_windows.sh -m pip install -r requirements-calibration.txt
    ```
-   `scripts/rs_windows.sh` cerca prima il venv `%USERPROFILE%\.venvs\realsense`, poi l'ambiente conda `realsense`;
+   `scripts/wsl/rs_windows.sh` cerca prima il venv `%USERPROFILE%\.venvs\realsense`, poi l'ambiente conda `realsense`;
    per un'altra posizione: `RS_WIN_PYTHON=/mnt/c/.../python.exe`. I pacchetti sono gli stessi (wheel di pip): il
    comportamento non cambia.
 2. SDK RealSense (facoltativo: RealSense Viewer, Depth Quality Tool, aggiornamento firmware). Installer
@@ -67,12 +67,12 @@ li pubblica come un driver camera. Quando la pipeline viene chiamata prende i fo
 
 1. Nel container (ROS 2 caricato), il ricevitore:
    ```bash
-   python3 scripts/realsense_bridge.py ros
+   python3 scripts/windows/realsense_bridge.py ros
    ```
 2. In WSL, nella radice del progetto, il mittente (Python di Windows, vede la camera):
    ```bash
-   bash scripts/rs_windows.sh scripts/realsense_bridge.py send                       # 640x480 a 15 fps
-   bash scripts/rs_windows.sh scripts/realsense_bridge.py send --color 1280x720@15   # più risoluzione (USB 3)
+   bash scripts/wsl/rs_windows.sh scripts/windows/realsense_bridge.py send                       # 640x480 a 15 fps
+   bash scripts/wsl/rs_windows.sh scripts/windows/realsense_bridge.py send --color 1280x720@15   # più risoluzione (USB 3)
    ```
 3. Nel container, la pipeline come con qualsiasi camera ROS 2 (serve anche la TF `world → camera_color_optical_frame`
    della calibrazione mano-occhio, vedi il README):
@@ -94,28 +94,28 @@ programma deve usarla** (ponte, RealSense Viewer, `usbipd attach`).
 
 1. **Diagnosi**: modello, firmware, tipo di USB e frame al secondo per colore, profondità e i due insieme.
    ```bash
-   bash scripts/rs_windows.sh scripts/realsense_probe.py            # --reset: prima riavvia la camera
+   bash scripts/wsl/rs_windows.sh scripts/windows/realsense_probe.py            # --reset: prima riavvia la camera
    ```
    Il collegamento deve essere **USB 3.2**. Con USB 2.1 la profondità non parte o è molto limitata: cambiare porta
    (USB 3, blu o "SS", oppure USB-C) e usare il cavo originale, senza hub.
 2. **Registrazione** con anteprima (colore e profondità affiancati):
    ```bash
-   bash scripts/rs_windows.sh scripts/realsense_record.py --seconds 60      # conto alla rovescia, poi 60 s
-   bash scripts/rs_windows.sh scripts/realsense_record.py                   # manuale: R registra/pausa, Q chiude
-   bash scripts/rs_windows.sh scripts/realsense_record.py --no-depth        # solo colore
+   bash scripts/wsl/rs_windows.sh scripts/windows/realsense_record.py --seconds 60      # conto alla rovescia, poi 60 s
+   bash scripts/wsl/rs_windows.sh scripts/windows/realsense_record.py                   # manuale: R registra/pausa, Q chiude
+   bash scripts/wsl/rs_windows.sh scripts/windows/realsense_record.py --no-depth        # solo colore
    ```
    Produce `data/recordings/rs_<data>_<ora>.db3` e un `.json` con camera, USB e profili usati.
 3. **Calibrazione intrinseca** con una scacchiera stampata al 100% e incollata su un piano rigido (10×7 quadrati =
    9×6 angoli interni; misurare il lato del quadrato):
    ```bash
-   bash scripts/rs_windows.sh scripts/calibrate_camera.py --realsense --size 640x480 --fps 15 --pattern 9x6 --square-mm 25
+   bash scripts/wsl/rs_windows.sh scripts/windows/calibrate_camera.py --realsense --size 640x480 --fps 15 --pattern 9x6 --square-mm 25
    ```
    SPAZIO cattura una posa, C calcola, Q esce. Il risultato va in `data/calibration/camera_intrinsics.yaml`, nel
    formato ROS CameraInfo, con il confronto con le intrinseche di fabbrica. Si può calibrare anche da una registrazione (passo 4, poi
    `--video data/calibration/<nome>/color.mp4`).
 4. **Esportazione** di una registrazione (nel container, oppure con `rs_windows.sh`):
    ```bash
-   python3 scripts/bag_export.py data/recordings/rs_<data>_<ora>.db3
+   python3 scripts/container/bag_export.py data/recordings/rs_<data>_<ora>.db3
    ```
    Crea `data/calibration/<nome>/` con `color.mp4`, coppie `frames/color_*.png` + `frames/depth_*.png` (16 bit, mm,
    allineata al colore), `intrinsics_factory.json` e `info.json`.
@@ -131,7 +131,7 @@ programma deve usarla** (ponte, RealSense Viewer, `usbipd attach`).
 ## Calibrazione mano-occhio con scacchiera sulla flangia
 
 > **Procedura ufficiale:** quella del laboratorio, in `third_party/iiwa_d456_calibration` (procedura guidata, raccolta e verifica
-> automatiche), il cui risultato si importa con `scripts/import_lab_calibration.py`: vedi
+> automatiche), il cui risultato si importa con `scripts/container/import_lab_calibration.py`: vedi
 > [guida, camera](guida/02-camera-realsense.md#la-calibrazione-in-uso-e-come-rifarla). Lo script del progetto descritto qui resta
 > come alternativa. La scacchiera del laboratorio ha quadrati da **21,45 mm**, non 21.
 
@@ -140,11 +140,11 @@ Con la D456 fissa, fissare rigidamente la scacchiera alla flangia. Servono le in
 Dal runtime ROS 2 con OpenCV (`opencv-python` oppure `opencv-python-headless`), driver del robot e topic colore disponibili, raccogliere circa 16 pose fermando il braccio prima di ogni Invio. Variare la rotazione su due assi. Usare `q` per terminare. Il comando usa **21 mm come esempio** per una scacchiera con 4×6 angoli interni. Sostituire il valore con la propria misura e adattare `--color-topic` e i nomi dei frame alla TF della cella.
 
 ```bash
-python3 scripts/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21.45 \
+python3 scripts/container/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21.45 \
   --output data/calibration/handeye_fit.jsonl
-python3 scripts/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21.45 \
+python3 scripts/container/calibrate_hand_eye.py collect --pattern 4x6 --square-mm 21.45 \
   --output data/calibration/handeye_verify.jsonl
-python3 scripts/calibrate_hand_eye.py solve --samples data/calibration/handeye_fit.jsonl \
+python3 scripts/container/calibrate_hand_eye.py solve --samples data/calibration/handeye_fit.jsonl \
   --verify-samples data/calibration/handeye_verify.jsonl \
   --output data/calibration/handeye_result.yaml
 ```
@@ -189,7 +189,7 @@ Un nuovo posizionamento degli strumenti richiede una nuova acquisizione RGB-D. R
 - **Ponte: istanti e rete.** I messaggi portano l'istante di arrivo nel container (colore e profondità arrivano
   insieme, quindi lo scarto è zero e la TF si legge con l'orologio di ROS). Il ricevitore ascolta sulla porta 50551
   (`--port` per cambiarla); con WSL in modalità NAT Windows lo raggiunge come `localhost`. Il container deve usare la
-  rete dell'host (`--network host`, come in `scripts/docker_shell.sh`).
+  rete dell'host (`--network host`, come in `scripts/wsl/docker_shell.sh`).
 - **Dati non versionati.** `data/recordings/` e `data/calibration/` sono esclusi da git (le registrazioni pesano
   GB): il risultato utile della calibrazione si riporta nel YAML in `config/`.
 - **usbipd** non serve in questa architettura. Se la camera è stata passata a WSL, restituirla a Windows con

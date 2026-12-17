@@ -1,6 +1,6 @@
 # Repository ROS 2 esterni per il robot REALE, alle revisioni del laptop del laboratorio (third_party/medrob_iiwa_kit/scripts/install.sh).
 # Un solo workspace (ROS2_workspace) con FRI 1.16: il controller KUKA del laboratorio parla FRI 1.16 e la 1.15 non e' compatibile.
-#   bash scripts/ros2_setup.sh      # clona questi repository in ROS2_workspace/src, imposta FRI 1.16, compila, compila il kit
+#   bash scripts/container/ros2_setup.sh      # clona questi repository in ROS2_workspace/src, imposta FRI 1.16, compila, compila il kit
 # lbr_fri_ros2_stack resta al commit del tag humble-v2.2.3 (lo stesso che config/robot.yaml usa per l'URDF dell'iiwa 7).
 repositories:
   fri:

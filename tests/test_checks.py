@@ -13,7 +13,7 @@ IP_OUTPUT = """1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever
 
 
 def intrinsics(rms=0.31, views=22, fx=647.0, fy=646.2, cx=646.3, cy=378.8, w=1280, h=720):
-    """Same layout as scripts/calibrate_camera.py writes (CameraInfo-like YAML)."""
+    """Same layout as scripts/windows/calibrate_camera.py writes (CameraInfo-like YAML)."""
     return {"image_width": w, "image_height": h, "camera_matrix": {"rows": 3, "cols": 3, "data": [fx, 0, cx, 0, fy, cy, 0, 0, 1]},
             "distortion_model": "plumb_bob", "distortion_coefficients": {"rows": 1, "cols": 5, "data": [-0.05, 0.06, 0, 0, -0.02]},
             "calibration": {"rms_reprojection_error_px": rms, "views": views, "calibrated_at": "2026-12-01T10:00:00"}}

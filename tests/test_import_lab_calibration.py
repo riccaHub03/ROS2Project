@@ -1,4 +1,4 @@
-"""scripts/import_lab_calibration.py: dalla calibrazione del laboratorio (third_party/iiwa_d456_calibration) ai file della pipeline."""
+"""scripts/container/import_lab_calibration.py: dalla calibrazione del laboratorio (third_party/iiwa_d456_calibration) ai file della pipeline."""
 import json
 import subprocess
 import sys
@@ -11,7 +11,7 @@ import yaml
 
 from pipeline.common.report import StageError
 from pipeline.real import calibration
-from scripts import import_lab_calibration as lab
+from scripts.container import import_lab_calibration as lab
 
 ROOT = Path(__file__).resolve().parents[1]
 LAB_CELL = ROOT / "config/calibration/lab_cell_20261203.json"
@@ -21,7 +21,7 @@ MOCK_VERIFY = MOCK / "verify_20261124_135433/verify.json"
 
 
 def run(*args):
-    return subprocess.run([sys.executable, "-B", str(ROOT / "scripts/import_lab_calibration.py"), *map(str, args)],
+    return subprocess.run([sys.executable, "-B", str(ROOT / "scripts/container/import_lab_calibration.py"), *map(str, args)],
                           capture_output=True, text=True)
 
 

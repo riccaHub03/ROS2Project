@@ -1,5 +1,5 @@
 {
-  "note": "Calibrazione mano-occhio della cella del laboratorio del 2026-12-03 (D456 fissa sopra il tavolo, scacchiera 5x7 sulla flangia, robot in AUT), nel formato di handeye.json di third_party/iiwa_d456_calibration. Valori trascritti da third_party/iiwa_d456_calibration/TUTORIAL.md, sezioni 7 e 12 (matrici a 6 decimali): il file originale config/handeye_current.json del laboratorio non e' nel repository. Valida solo finche' la camera resta dov'era il 2026-12-03. Convertire con: python3 scripts/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json",
+  "note": "Calibrazione mano-occhio della cella del laboratorio del 2026-12-03 (D456 fissa sopra il tavolo, scacchiera 5x7 sulla flangia, robot in AUT), nel formato di handeye.json di third_party/iiwa_d456_calibration. Valori trascritti da third_party/iiwa_d456_calibration/TUTORIAL.md, sezioni 7 e 12 (matrici a 6 decimali): il file originale config/handeye_current.json del laboratorio non e' nel repository. Valida solo finche' la camera resta dov'era il 2026-12-03. Convertire con: python3 scripts/container/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json",
   "transcribed_from": "third_party/iiwa_d456_calibration/TUTORIAL.md (upstream jackysqing-max/iiwa-d456-calibration @ 0e15a65)",
   "created": "2026-12-03 14:23:09",
   "verdict": "GOOD",

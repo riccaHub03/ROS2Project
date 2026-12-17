@@ -2,12 +2,12 @@
 """Diagnosi di una camera RealSense: la vede? Con che collegamento USB? Arrivano davvero i frame?
 
 Va lanciato dove la camera e' collegata e ha i driver (su un PC Windows: il Python di Windows, venv o conda,
-con `bash scripts/rs_windows.sh scripts/realsense_probe.py`).
+con `bash scripts/wsl/rs_windows.sh scripts/windows/realsense_probe.py`).
 Prova, per qualche secondo ciascuno, solo colore, solo profondita' e i due insieme, scegliendo profili che il
 collegamento attuale supporta, e dice quanti frame al secondo arrivano.
 
-  python scripts/realsense_probe.py             # diagnosi
-  python scripts/realsense_probe.py --reset     # prima riavvia la camera (reset hardware), poi la diagnosi
+  python scripts/windows/realsense_probe.py             # diagnosi
+  python scripts/windows/realsense_probe.py --reset     # prima riavvia la camera (reset hardware), poi la diagnosi
 
 Esce con 0 se il colore trasmette, 1 se la camera non c'e', 2 se c'e' ma non trasmette.
 """

@@ -13,7 +13,7 @@ portare i pixel della maschera in punti 3D nel frame del robot.
 | Tratto | Protocollo | Dettagli |
 |---|---|---|
 | Camera → PC | **USB 3** (UVC) | serve un collegamento **USB 3.2**: con USB 2.1 la profondità non parte o è molto limitata |
-| Windows → container | **TCP** `localhost:50551`, fotogrammi grezzi | `scripts/realsense_bridge.py`: circa 620 MB/s disponibili, 15 fotogrammi/s, ritardo misurato 15–18 ms |
+| Windows → container | **TCP** `localhost:50551`, fotogrammi grezzi | `scripts/windows/realsense_bridge.py`: circa 620 MB/s disponibili, 15 fotogrammi/s, ritardo misurato 15–18 ms |
 | Driver → pipeline | **ROS 2** (DDS), QoS "sensor data" | topic `/camera/color/image_raw` (`bgr8`), `/camera/aligned_depth_to_color/image_raw` (`16UC1` in mm), `/camera/color/camera_info`; frame `camera_color_optical_frame` |
 
 Le immagini sono messaggi grandi: `robot_env.sh` carica il profilo Fast DDS del kit, con memoria condivisa e messaggi fino a 16 MB.
@@ -27,19 +27,19 @@ passata alla WSL con `usbipd attach`.
 
 | File | Dove si lancia | Funzione | Varianti e opzioni (predefinito) |
 |---|---|---|---|
-| `scripts/check_connections.py camera` | WSL (o container) | **collegamento**: Windows vede la camera? chi la possiede (Windows, WSL, nessuno)? velocità USB in Linux, ponte attivo | `--probe` apre la camera e misura i fotogrammi (circa 15 s) |
-| `scripts/realsense_probe.py` | dove la camera ha i driver: `bash scripts/rs_windows.sh scripts/realsense_probe.py` | modello, firmware, **tipo di USB**, fotogrammi al secondo di colore, profondità ed entrambi | `--reset` riavvia la camera prima della prova · `--seconds S` (**4**) |
-| `scripts/rs_windows.sh` | WSL | lancia uno script del progetto col Python di Windows, nella cartella del progetto | trova da solo il venv `%USERPROFILE%\.venvs\realsense` o il conda `realsense`; `RS_WIN_PYTHON=…` per un'altra posizione; `-m pip install -r requirements-calibration.txt` installa i pacchetti |
-| `scripts/realsense_bridge.py` | `send` su Windows (via `rs_windows.sh`), `ros` nel container | ponte dal vivo: Windows legge colore + profondità allineata e li manda; il container li pubblica come un driver | `send`: `--color 640x480@15` (**640x480@15**; `1280x720@15` con USB 3) · `--host` · `--port` (**50551**). `ros`: `--frame-id` · `--color-topic` · `--depth-topic` · `--camera-info-topic` · `--bind` (**0.0.0.0**) |
-| `scripts/realsense_record.py` | Windows via `rs_windows.sh` | registra un file `.db3` (colore + profondità) con anteprima | `--seconds N` (conto alla rovescia, poi N s) · senza: `R` registra/pausa, `Q` chiude · `--no-depth` · `--color` / `--depth LxA@fps` · `--out` |
-| `scripts/bag_export.py` | container o Windows | da un `.db3`: `color.mp4`, coppie colore/profondità PNG, intrinseche di fabbrica | `--every N` (**10**) · `--max-frames` · `--out` |
+| `scripts/wsl/check_connections.py camera` | WSL (o container) | **collegamento**: Windows vede la camera? chi la possiede (Windows, WSL, nessuno)? velocità USB in Linux, ponte attivo | `--probe` apre la camera e misura i fotogrammi (circa 15 s) |
+| `scripts/windows/realsense_probe.py` | dove la camera ha i driver: `bash scripts/wsl/rs_windows.sh scripts/windows/realsense_probe.py` | modello, firmware, **tipo di USB**, fotogrammi al secondo di colore, profondità ed entrambi | `--reset` riavvia la camera prima della prova · `--seconds S` (**4**) |
+| `scripts/wsl/rs_windows.sh` | WSL | lancia uno script del progetto col Python di Windows, nella cartella del progetto | trova da solo il venv `%USERPROFILE%\.venvs\realsense` o il conda `realsense`; `RS_WIN_PYTHON=…` per un'altra posizione; `-m pip install -r requirements-calibration.txt` installa i pacchetti |
+| `scripts/windows/realsense_bridge.py` | `send` su Windows (via `rs_windows.sh`), `ros` nel container | ponte dal vivo: Windows legge colore + profondità allineata e li manda; il container li pubblica come un driver | `send`: `--color 640x480@15` (**640x480@15**; `1280x720@15` con USB 3) · `--host` · `--port` (**50551**). `ros`: `--frame-id` · `--color-topic` · `--depth-topic` · `--camera-info-topic` · `--bind` (**0.0.0.0**) |
+| `scripts/windows/realsense_record.py` | Windows via `rs_windows.sh` | registra un file `.db3` (colore + profondità) con anteprima | `--seconds N` (conto alla rovescia, poi N s) · senza: `R` registra/pausa, `Q` chiude · `--no-depth` · `--color` / `--depth LxA@fps` · `--out` |
+| `scripts/container/bag_export.py` | container o Windows | da un `.db3`: `color.mp4`, coppie colore/profondità PNG, intrinseche di fabbrica | `--every N` (**10**) · `--max-frames` · `--out` |
 | `third_party/iiwa_d456_calibration/` | container (con `source env.sh` del toolkit) | **procedura ufficiale** di calibrazione del laboratorio: controllo della camera, intrinseche, mano-occhio, verifica | `bash handeye_oneclick.sh` (procedura guidata, una persona, AUT) · `scripts/handeye_collect.py --aut` · `scripts/handeye_solve.py DIR [--square-mm 21.45] [--install]` · `scripts/handeye_verify.py --aut` · `scripts/square_scan.py DIR`. Guida: [TUTORIAL.md](../../third_party/iiwa_d456_calibration/TUTORIAL.md) |
-| `scripts/import_lab_calibration.py` | ovunque (non serve ROS) | porta il risultato del laboratorio (`handeye.json` / `handeye_current.json` + `verify.json`) nei file della pipeline | `--handeye FILE` · `--verify FILE` · `--image-size` (**1280x720**) · `--out-dir` (**`data/calibration`**) · `--force` |
+| `scripts/container/import_lab_calibration.py` | ovunque (non serve ROS) | porta il risultato del laboratorio (`handeye.json` / `handeye_current.json` + `verify.json`) nei file della pipeline | `--handeye FILE` · `--verify FILE` · `--image-size` (**1280x720**) · `--out-dir` (**`data/calibration`**) · `--force` |
 | `config/calibration/lab_cell_20261203.json` | — | la calibrazione **in uso**: cella del laboratorio, 3 dicembre 2026 (GOOD) | trascritta dal TUTORIAL; da sostituire con il file originale del laboratorio quando disponibile |
-| `scripts/calibrate_camera.py` | Windows via `rs_windows.sh` (o Linux) | **alternativa**: intrinseche misurate con una scacchiera (la procedura ufficiale usa quelle di fabbrica) | `--realsense` (o `--video FILE`, `--device`) · `--pattern 4x6` (angoli **interni**) · `--square-mm 21.45` · `--size` · `--fps` · `--out` (**`data/calibration/camera_intrinsics.yaml`**) |
-| `scripts/calibrate_hand_eye.py` | container, con driver del robot e camera attivi | **alternativa** alla procedura del laboratorio: mano-occhio con pose spostate a mano | `collect --pattern 4x6 --square-mm 21.45 --output FILE.jsonl` · `--camera-root-frame` (**`camera_link`**; con il ponte **`camera_color_optical_frame`**). `solve --samples A.jsonl --verify-samples B.jsonl` |
-| `scripts/check_camera.sh` | container, dopo `source scripts/robot_env.sh` | topic, frequenza, un fotogramma RGB-D, confronto con la calibrazione | opzioni di `python3 -m pipeline.real.checks --help` (`--duration`, `--intrinsics-yaml`, `--handeye-yaml`) |
-| `scripts/check_calibration.sh` | container | file di calibrazione presenti, completi, di buona qualità e coerenti | come sopra |
+| `scripts/windows/calibrate_camera.py` | Windows via `rs_windows.sh` (o Linux) | **alternativa**: intrinseche misurate con una scacchiera (la procedura ufficiale usa quelle di fabbrica) | `--realsense` (o `--video FILE`, `--device`) · `--pattern 4x6` (angoli **interni**) · `--square-mm 21.45` · `--size` · `--fps` · `--out` (**`data/calibration/camera_intrinsics.yaml`**) |
+| `scripts/container/calibrate_hand_eye.py` | container, con driver del robot e camera attivi | **alternativa** alla procedura del laboratorio: mano-occhio con pose spostate a mano | `collect --pattern 4x6 --square-mm 21.45 --output FILE.jsonl` · `--camera-root-frame` (**`camera_link`**; con il ponte **`camera_color_optical_frame`**). `solve --samples A.jsonl --verify-samples B.jsonl` |
+| `scripts/container/check_camera.sh` | container, dopo `source scripts/container/robot_env.sh` | topic, frequenza, un fotogramma RGB-D, confronto con la calibrazione | opzioni di `python3 -m pipeline.real.checks --help` (`--duration`, `--intrinsics-yaml`, `--handeye-yaml`) |
+| `scripts/container/check_calibration.sh` | container | file di calibrazione presenti, completi, di buona qualità e coerenti | come sopra |
 | `requirements-calibration.txt` | Windows | pacchetti del Python di Windows: `pyrealsense2==2.59.2.11152`, OpenCV 4.x con finestre, numpy, PyYAML | — |
 | [docs/realsense.md](../realsense.md) | — | guida tecnica completa della camera | — |
 
@@ -62,10 +62,10 @@ La procedura **ufficiale** è quella del toolkit del laboratorio (`third_party/i
 `jackysqing-max/iiwa-d456-calibration` @ `0e15a65`). Il suo risultato si porta nella pipeline col convertitore:
 
 ```bash
-python3 scripts/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json      # calibrazione in uso (3/12)
-python3 scripts/import_lab_calibration.py --handeye <toolkit>/results/handeye_<ora>/solve_<ora>/handeye.json \
+python3 scripts/container/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json      # calibrazione in uso (3/12)
+python3 scripts/container/import_lab_calibration.py --handeye <toolkit>/results/handeye_<ora>/solve_<ora>/handeye.json \
         --verify <toolkit>/results/handeye_<ora>/verify_<ora>/verify.json --force                  # dopo una nuova calibrazione
-bash scripts/check_calibration.sh
+bash scripts/container/check_calibration.sh
 ```
 
 Il convertitore scrive `data/calibration/camera_intrinsics.yaml` e `handeye_result.yaml` e stampa il comando della TF statica da
@@ -79,7 +79,7 @@ pipeline la rifiuta.
 (branch `pc-linux`). Prima:
 
 ```bash
-source scripts/robot_env.sh                              # lbr-stack del progetto (LBR_WS) e dominio ROS 30, come il driver
+source scripts/container/robot_env.sh                              # lbr-stack del progetto (LBR_WS) e dominio ROS 30, come il driver
 source third_party/iiwa_d456_calibration/env.sh          # usa lo stesso LBR_WS; profilo DDS per le immagini grandi
 cd third_party/iiwa_d456_calibration
 ```
@@ -114,11 +114,11 @@ Vedi la tabella completa in [4. KUKA](04-kuka.md#modalità-t1-t2-aut).
 ## Verifica
 
 ```bash
-python3 scripts/check_connections.py camera --probe                      # WSL: collegamento e fotogrammi veri
-bash scripts/rs_windows.sh scripts/realsense_probe.py                    # WSL: solo la diagnosi della camera
-python3 scripts/realsense_bridge.py ros                                  # container (terminale dedicato)
-bash scripts/rs_windows.sh scripts/realsense_bridge.py send              # WSL (terminale dedicato)
-bash scripts/check_camera.sh                                             # container: topic, fotogramma, calibrazione
+python3 scripts/wsl/check_connections.py camera --probe                      # WSL: collegamento e fotogrammi veri
+bash scripts/wsl/rs_windows.sh scripts/windows/realsense_probe.py                    # WSL: solo la diagnosi della camera
+python3 scripts/windows/realsense_bridge.py ros                                  # container (terminale dedicato)
+bash scripts/wsl/rs_windows.sh scripts/windows/realsense_bridge.py send              # WSL (terminale dedicato)
+bash scripts/container/check_camera.sh                                             # container: topic, fotogramma, calibrazione
 ```
 
 ## Problemi visti e rimedi
@@ -140,7 +140,7 @@ bash scripts/check_camera.sh                                             # conta
   valida) e CameraInfo OK. Se la camera si scollega il mittente ora **aspetta che torni e riparte da solo** (prima usciva con
   un errore); il ricevitore vede una nuova connessione. Nel container il ponte vuole `--ipc host` come il driver: con 64 MB di
   `/dev/shm` passava solo il `CameraInfo`.
-- Calibrazione del laboratorio del 3/12 importata (`scripts/import_lab_calibration.py`): accettata dal caricatore della pipeline e
+- Calibrazione del laboratorio del 3/12 importata (`scripts/container/import_lab_calibration.py`): accettata dal caricatore della pipeline e
   da `check_calibration.sh` (tutto OK); il comando della TF per `camera_link` coincide con quello del laboratorio. Test in
   `tests/test_import_lab_calibration.py`.
 - **Da fare:** il flusso dal vivo deve corrispondere alla calibrazione: colore 1280×720 **rettificato** con la profondità allineata

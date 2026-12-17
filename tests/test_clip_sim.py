@@ -7,7 +7,7 @@ import numpy as np
 
 from pipeline.graspgen.config import load_config
 from pipeline.sim.gripper_geometry import ROBOTIQ_PROXY
-from scripts.test_clip_sim import ClipMotion, convex_proxy
+from scripts.container.test_clip_sim import ClipMotion, convex_proxy
 
 
 class ClipMotionValidationTests(unittest.TestCase):

@@ -11,8 +11,8 @@ Il ponte porta i fotogrammi dal vivo dall'uno all'altro sulla rete interna (loca
 
 Cosi' `pipeline.real --source ros2` (preflight e cattura) acquisisce dal vivo senza modifiche:
 
-  python3 scripts/realsense_bridge.py ros                              # nel container, con ROS 2 caricato
-  bash scripts/rs_windows.sh scripts/realsense_bridge.py send          # in WSL: Python di Windows, vede la camera
+  python3 scripts/windows/realsense_bridge.py ros                              # nel container, con ROS 2 caricato
+  bash scripts/wsl/rs_windows.sh scripts/windows/realsense_bridge.py send          # in WSL: Python di Windows, vede la camera
 
 L'ordine di avvio non conta: il mittente riprova finche' il ricevitore non c'e' e si ricollega se cade; se la camera
 si scollega aspetta che torni e riparte da solo (il ricevitore vede una nuova connessione). I messaggi
@@ -77,7 +77,7 @@ def open_camera(args):
     devs = rs.context().query_devices()
     if not len(devs):
         raise CameraUnavailable("Nessuna RealSense trovata: collegala, chiudi il RealSense Viewer "
-                                "(diagnosi: scripts/realsense_probe.py).")
+                                "(diagnosi: scripts/windows/realsense_probe.py).")
     dev = devs[0]
     info = {k: dev.get_info(getattr(rs.camera_info, k)) if dev.supports(getattr(rs.camera_info, k)) else "?"
             for k in ("name", "serial_number", "usb_type_descriptor")}
@@ -100,7 +100,7 @@ def open_camera(args):
     d = pick([p for p in depth_avail if c and p[2] == c[2]] or depth_avail, w, h, c[2] if c else fps)
     if c is None or d is None:
         raise CameraUnavailable(f"La camera non offre colore e profondita' insieme con il collegamento USB "
-                                f"{info['usb_type_descriptor']}: serve una porta USB 3 (scripts/realsense_probe.py).")
+                                f"{info['usb_type_descriptor']}: serve una porta USB 3 (scripts/windows/realsense_probe.py).")
     cfg = rs.config()
     cfg.enable_device(info["serial_number"])
     cfg.enable_stream(rs.stream.color, c[0], c[1], rs.format.bgr8, c[2])
@@ -170,7 +170,7 @@ def run_send(args) -> int:
                 sock = socket.create_connection((args.host, args.port), timeout=2)
             except OSError:
                 if not waiting:
-                    print("In attesa del ricevitore nel container: python3 scripts/realsense_bridge.py ros")
+                    print("In attesa del ricevitore nel container: python3 scripts/windows/realsense_bridge.py ros")
                     waiting = True
                 time.sleep(1)
                 continue
@@ -186,7 +186,7 @@ def run_send(args) -> int:
                         item = grab()
                     except RuntimeError as exc:  # pyrealsense2: nessun fotogramma entro il tempo limite, camera scollegata
                         print(f"La camera non manda fotogrammi ({exc}): la riapro appena torna "
-                              "(diagnosi: scripts/realsense_probe.py).")
+                              "(diagnosi: scripts/windows/realsense_probe.py).")
                         stop_camera(close)
                         camera = None
                         break
@@ -234,7 +234,7 @@ def run_ros(args) -> int:
     srv.settimeout(1.0)
     print(f"Ricevitore in ascolto su {args.bind}:{args.port}; pubblica {args.color_topic}, {args.depth_topic}, "
           f"{args.camera_info_topic} (frame {args.frame_id}).")
-    print("Avvia il mittente in WSL: bash scripts/rs_windows.sh scripts/realsense_bridge.py send")
+    print("Avvia il mittente in WSL: bash scripts/wsl/rs_windows.sh scripts/windows/realsense_bridge.py send")
     try:
         while rclpy.ok():
             try:

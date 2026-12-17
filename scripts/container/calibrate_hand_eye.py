@@ -25,7 +25,7 @@ import numpy as np
 import yaml
 
 # Gli script si possono eseguire direttamente dalla radice della repo.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from pipeline.frame_transformer import matrix_from_quaternion, quaternion_from_matrix
 from pipeline.common.report import StageError

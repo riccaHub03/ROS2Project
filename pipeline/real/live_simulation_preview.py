@@ -28,7 +28,7 @@ from pipeline.config_loader import load_environment_config
 from pipeline.frame_transformer import RobotBaseFrame
 from pipeline.graspgen.backend import validate_metadata
 from pipeline.sim.gripper_geometry import ROBOTIQ_PROXY
-from scripts.test_clip_sim import ClipMotion, ClipScene
+from scripts.container.test_clip_sim import ClipMotion, ClipScene
 
 
 def prepare_live(run: Path, config: dict, out: Path):

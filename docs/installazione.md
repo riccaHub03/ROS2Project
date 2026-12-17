@@ -11,9 +11,9 @@ Per un PC con Ubuntu c'è il branch `pc-linux`.
 | Ambiente | Dove | Contiene | Definito da |
 |---|---|---|---|
 | **Immagine Docker del progetto** | portatile Windows, dentro la WSL2 | Ubuntu 22.04, ROS 2 Humble, pipeline reale, SAM 3 (CPU), PyBullet, client GraspGen, strumenti per robot e camera | `docker/Dockerfile`, `docker/requirements-container.txt` |
-| **Workspace ROS 2 del robot** | dentro il progetto (`ROS2_workspace/`), compilato **nel container** | lbr-stack con FRI 1.16 e il kit del laboratorio | `ros2/workspace.repos`, `scripts/ros2_setup.sh` |
+| **Workspace ROS 2 del robot** | dentro il progetto (`ROS2_workspace/`), compilato **nel container** | lbr-stack con FRI 1.16 e il kit del laboratorio | `ros2/workspace.repos`, `scripts/container/ros2_setup.sh` |
 | **Python di Windows** (solo portatile) | Windows: venv in `%USERPROFILE%\.venvs\realsense` | `pyrealsense2`, OpenCV, numpy: legge la camera con i driver di Windows | `requirements-calibration.txt` |
-| **Immagine GraspGen** | PC con GPU NVIDIA | GraspGen ufficiale, CUDA 12.1, torch 2.1 | `docker/graspgen-runtime.Dockerfile`, `scripts/graspgen_demos.sh` |
+| **Immagine GraspGen** | PC con GPU NVIDIA | GraspGen ufficiale, CUDA 12.1, torch 2.1 | `docker/graspgen-runtime.Dockerfile`, `scripts/gpu/graspgen_demos.sh` |
 | **Ollama** | Windows (Ollama per Windows) | Qwen 3.5 4B / 9B | variabili d'ambiente di Windows ([guida, Ollama](guida/01-ollama.md)) |
 
 Gli ambienti sono separati **apposta**, quando le versioni delle librerie si escludono a vicenda. Due esempi: SAM 3 vuole
@@ -33,7 +33,7 @@ topic ROS 2 e file.
 
 ```bash
 git clone --recurse-submodules https://github.com/riccaHub03/ROS2Project.git && cd ROS2Project
-bash scripts/docker_shell.sh build        # immagine "surgical-robotics" con il TUO UID/GID
+bash scripts/wsl/docker_shell.sh build        # immagine "surgical-robotics" con il TUO UID/GID
 ```
 
 - **Tempi e dimensioni.** Misurato su questo portatile: **3 minuti** con l'immagine base già scaricata; su un PC nuovo si aggiunge il
@@ -45,7 +45,7 @@ bash scripts/docker_shell.sh build        # immagine "surgical-robotics" con il 
 ### 3.2 Il container (una volta)
 
 ```bash
-bash scripts/docker_shell.sh                       # crea il container "surgical_ros2" ed entra
+bash scripts/wsl/docker_shell.sh                       # crea il container "surgical_ros2" ed entra
 ```
 
 Le volte successive lo stesso comando riapre il container. Le opzioni di creazione (rete, memoria condivisa, finestre) si scelgono
@@ -55,7 +55,7 @@ progetto sta sull'host.
 ### 3.3 Workspace del robot (nel container, una volta: 75 s misurati qui con `JOBS=4`, di più con meno core)
 
 ```bash
-bash scripts/ros2_setup.sh               # JOBS=2 se il PC ha poca RAM
+bash scripts/container/ros2_setup.sh               # JOBS=2 se il PC ha poca RAM
 ```
 
 Clona lbr-stack alle revisioni di `ros2/workspace.repos`, imposta FRI 1.16, compila con colcon solo ciò che serve a `lbr_bringup`,
@@ -65,7 +65,7 @@ poi il kit del laboratorio e il suo twin PyBullet.
 
 ```bash
 env -u PYTHONPATH python3 -m pipeline.prepare_assets    # URDF di iiwa 7 e Robotiq 2F-140 in data/external
-python3 scripts/download_sam3.py                         # pesi di SAM 3 in data/external/sam3-prepared (serve l'accesso HF)
+python3 scripts/container/download_sam3.py                         # pesi di SAM 3 in data/external/sam3-prepared (serve l'accesso HF)
 ```
 
 `env -u PYTHONPATH` serve perché ogni terminale del container carica ROS, e con ROS caricato `import xacro` prenderebbe lo xacro di
@@ -83,14 +83,14 @@ container lo trova su `127.0.0.1:11434`; con la rete NAT serve la variabile di W
 py -3.12 -m venv $env:USERPROFILE\.venvs\realsense       # PowerShell
 ```
 ```bash
-bash scripts/rs_windows.sh -m pip install -r requirements-calibration.txt    # WSL, nella radice del progetto
+bash scripts/wsl/rs_windows.sh -m pip install -r requirements-calibration.txt    # WSL, nella radice del progetto
 ```
 
 ### 3.7 Solo PC con GPU: GraspGen
 
 ```bash
-bash scripts/graspgen_demos.sh init && bash scripts/graspgen_demos.sh check-gpu
-bash scripts/graspgen_demos.sh models && bash scripts/graspgen_demos.sh build && bash scripts/graspgen_demos.sh smoke-gpu
+bash scripts/gpu/graspgen_demos.sh init && bash scripts/gpu/graspgen_demos.sh check-gpu
+bash scripts/gpu/graspgen_demos.sh models && bash scripts/gpu/graspgen_demos.sh build && bash scripts/gpu/graspgen_demos.sh smoke-gpu
 ```
 
 Dettagli in [docs/graspgen.md](graspgen.md).
@@ -99,8 +99,8 @@ Dettagli in [docs/graspgen.md](graspgen.md).
 
 ```bash
 python3 -m unittest discover -s tests          # nel container: nessun dispositivo, nessuna rete
-python3 scripts/check_connections.py           # nella WSL: collegamenti di camera e robot
-bash scripts/check_all.sh --llm-model qwen3.5:4b   # nel container: servizi, calibrazione, robot, camera
+python3 scripts/wsl/check_connections.py           # nella WSL: collegamenti di camera e robot
+bash scripts/container/check_all.sh --llm-model qwen3.5:4b   # nel container: servizi, calibrazione, robot, camera
 ```
 
 Risultato atteso dei test, dopo 3.3 e 3.4 e con il submodule GraspGen inizializzato: **211 test, OK**, con 1 saltato (quello
@@ -205,7 +205,7 @@ ricostruzione darebbe un ambiente diverso ogni mese.
 
 Per aggiornare un pacchetto:
 1. cambiare la riga;
-2. `bash scripts/docker_shell.sh build`;
+2. `bash scripts/wsl/docker_shell.sh build`;
 3. nel nuovo container `python3 -m unittest discover -s tests`, `check_all.sh` e una prova della pipeline;
 4. riscrivere il blocco con `pip3 freeze --path /usr/local/lib/python3.10/dist-packages`;
 5. commit.
@@ -257,9 +257,9 @@ Il container usato finora (`container_ROS2_v3`, immagine `ambiente_robotica_v3`)
 più circa 4 GB di installazioni **fatte a mano**: non si poteva ricostruire. La nuova immagine contiene le stesse versioni, ma
 scritte in file. Per passare:
 
-1. `bash scripts/docker_shell.sh build`, poi `bash scripts/docker_shell.sh` (nuovo container `surgical_ros2`).
+1. `bash scripts/wsl/docker_shell.sh build`, poi `bash scripts/wsl/docker_shell.sh` (nuovo container `surgical_ros2`).
 2. **Una volta, sull'host:** `sudo chown -R "$(id -u):$(id -g)" ROS2_workspace data logs` (e le altre cartelle che il vecchio
-   container ha scritto come root), poi nel nuovo container `bash scripts/ros2_setup.sh`.
+   container ha scritto come root), poi nel nuovo container `bash scripts/container/ros2_setup.sh`.
 3. SAM 3: `--sam3-model data/external/sam3-prepared`, oppure di nuovo `download_sam3.py` (la cache del vecchio container stava in
    `/root/.cache`).
 4. Verifica (3.8). Il vecchio container si può tenere finché il nuovo non ha superato le prove.

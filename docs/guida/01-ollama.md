@@ -39,12 +39,12 @@ altrimenti ascolta solo su `127.0.0.1`.
 | `pipeline/plan.py` | container: `python3 -m pipeline.plan` | solo lo stadio `plan` | `--instruction "…"` · `--model M` (**`qwen2.5:3b`**, vedi avvertenza) · `--tool NOME` forza lo strumento · `--offline` parser a parole chiave, senza Qwen · `--ollama-url` |
 | `pipeline/real/refine.py` | container: `python3 -m pipeline.real.refine` | solo lo stadio `refine` | `--llm-model` (**`qwen3.5:9b`**) · `--votes` · `--no-image` · `--thinking` · `--timeout` · `--max-blade` (**0,30**) · `--max-handle` (**0,40**) · `--margin` (**0,03**) · `--no-shape-hints` · `--rules` |
 | `config/segmentation_rules.md` | — | regole in italiano che Qwen legge per etichettare le fette | si modifica a mano; il file e il suo hash finiscono nel report |
-| `scripts/check_services.sh` | container | controlla Ollama raggiungibile e **modello installato** | `--llm-model M` (**`qwen3.5:9b`**): passare lo stesso modello della pipeline |
+| `scripts/container/check_services.sh` | container | controlla Ollama raggiungibile e **modello installato** | `--llm-model M` (**`qwen3.5:9b`**): passare lo stesso modello della pipeline |
 
 ### Comandi tipici
 
 ```bash
-bash scripts/check_services.sh --llm-model qwen3.5:4b          # nel container
+bash scripts/container/check_services.sh --llm-model qwen3.5:4b          # nel container
 python3 run_pipeline_real.py ... --llm-model qwen3.5:4b --require-llm --llm-timeout 90           # stesso modello per tutto
 python3 run_pipeline_real.py ... --llm-model qwen3.5:4b --refine-model qwen3.5:9b --require-llm  # piano veloce, revisione accurata
 ```
@@ -72,7 +72,7 @@ python3 run_pipeline_real.py ... --llm-model qwen3.5:4b --refine-model qwen3.5:9
 curl -s http://127.0.0.1:11434/api/tags          # Ollama risponde? quali modelli ha?
 ollama list                                       # stessi modelli, dal terminale dove gira Ollama
 ollama pull qwen3.5:4b                            # se il modello manca
-bash scripts/check_services.sh --llm-model qwen3.5:4b
+bash scripts/container/check_services.sh --llm-model qwen3.5:4b
 ```
 
 ## Problemi visti e rimedi

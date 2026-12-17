@@ -23,7 +23,7 @@ Deposito → Apertura pinza → **apri** → Risalita → Rientro.
 
 | File | Dove si lancia | Funzione | Varianti e opzioni (predefinito) |
 |---|---|---|---|
-| `scripts/prepare_robotiq_description.py` | container (lo chiama `python3 -m pipeline.prepare_assets`) | espande lo Xacro **ufficiale** Robotiq (revisione fissata `5b7f918…`) in un URDF per PyBullet; sorgenti e licenze restano in `data/external/robotiq-ros` | nessuna; solo preparazione dei file, niente fisica |
+| `scripts/container/prepare_robotiq_description.py` | container (lo chiama `python3 -m pipeline.prepare_assets`) | espande lo Xacro **ufficiale** Robotiq (revisione fissata `5b7f918…`) in un URDF per PyBullet; sorgenti e licenze restano in `data/external/robotiq-ros` | nessuna; solo preparazione dei file, niente fisica |
 | `pipeline/sim/gripper_geometry.py` | — | convenzioni del TCP: profilo `robotiq_2f_140_official_meshes`, TCP a **0,195 m** dalla flangia, apertura 0,136 m | — |
 | `config/graspgen.yaml`, blocco `robot` | — | modello di pinza per GraspGen e trasformazione base pinza → TCP | `gripper: robotiq_2f_140` · `T_gripper_tcp` (0,195 m lungo z) · `tcp_transform_verified: false` · `motion_enabled: false` |
 | `pipeline/real/fri_stream.py` | container | le pause per la pinza (`GRIPPER_AFTER`) | non si saltano: ogni fase con la pinza aspetta Invio |
@@ -41,7 +41,7 @@ Deposito → Apertura pinza → **apri** → Risalita → Rientro.
 ## Verifica
 
 ```bash
-bash scripts/check_services.sh               # riga "URDF iiwa 7 / Robotiq" preparati
+bash scripts/container/check_services.sh               # riga "URDF iiwa 7 / Robotiq" preparati
 python3 -m pipeline.real.fri_stream --path data/outputs/<prova>/simulation/graspgen_sim_joint_path.npz --dry-run
                                              # il piano stampa dove si fermerà per la pinza
 ```

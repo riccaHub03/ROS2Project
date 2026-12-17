@@ -3,13 +3,13 @@
 # Si lancia da WSL: lo script lavora nella cartella del progetto e i file che produce finiscono nel progetto.
 # Come creare l'ambiente (venv o conda): docs/realsense.md
 #
-#   bash scripts/rs_windows.sh scripts/realsense_probe.py
-#   bash scripts/rs_windows.sh scripts/realsense_bridge.py send
-#   bash scripts/rs_windows.sh scripts/realsense_record.py --seconds 60
+#   bash scripts/wsl/rs_windows.sh scripts/windows/realsense_probe.py
+#   bash scripts/wsl/rs_windows.sh scripts/windows/realsense_bridge.py send
+#   bash scripts/wsl/rs_windows.sh scripts/windows/realsense_record.py --seconds 60
 #
 # Python cercato, in ordine: $RS_WIN_PYTHON, venv %USERPROFILE%\.venvs\realsense, ambiente conda `realsense`.
 set -euo pipefail
-PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$PROJECT_DIR"
 
 if [[ $# -eq 0 ]]; then
