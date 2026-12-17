@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import xacro
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 REVISION = "5b7f9189cb26197a4f6850937a1ee4ce667a3577"
 
 

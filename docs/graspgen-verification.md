@@ -43,7 +43,7 @@ richieste a un server GPU esterno durante i test.
 - Suite preesistente su PCA, stadi isolati, base robot, preview IK e
   controller interattivo conservata.
 
-Controllati anche `bash -n scripts/graspgen_demos.sh`, compilazione Python,
+Controllati anche `bash -n scripts/gpu/graspgen_demos.sh`, compilazione Python,
 help delle CLI, `git diff --check`, preflight e generazione della copia
 temporanea corretta del Dockerfile ufficiale. La preview nominale sintetica
 `data/outputs/graspgen_mac_verification/mock_preview.png` è stata aperta e

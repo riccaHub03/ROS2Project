@@ -60,7 +60,7 @@ def run(*, out_dir: str, source: str, clip_dir: str, config_path: Optional[str] 
             if sim_out.exists():
                 raise StageError('real_simulation_preview', f'simulation output already exists: {sim_out}')
             if source == 'clip':
-                command = [sys.executable, str(paths.project_root() / 'scripts/test_clip_sim.py'),
+                command = [sys.executable, str(paths.project_root() / 'scripts/container/test_clip_sim.py'),
                            '--run-dir', str(run_dir), '--clip', str(Path(clip_dir).resolve()), '--out-dir', str(sim_out)]
             else:
                 command = [sys.executable, '-m', 'pipeline.real.live_simulation_preview',

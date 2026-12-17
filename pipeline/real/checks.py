@@ -6,8 +6,8 @@
     python3 -m pipeline.real.checks services      Ollama + modello Qwen, pesi SAM 3, server GraspGen, URDF iiwa 7 / Robotiq, workspace
     python3 -m pipeline.real.checks all           tutto quanto, nell'ordine
 
-(o gli script ``scripts/check_*.sh``). Ogni controllo stampa OK / WARN / FAIL con il rimedio, scrive ``checks_<gruppo>.json`` nella
-cartella di output ed esce con 1 se c'e' almeno un FAIL. I controlli ROS 2 vanno lanciati dopo ``source scripts/robot_env.sh``
+(o gli script ``scripts/container/check_*.sh``). Ogni controllo stampa OK / WARN / FAIL con il rimedio, scrive ``checks_<gruppo>.json`` nella
+cartella di output ed esce con 1 se c'e' almeno un FAIL. I controlli ROS 2 vanno lanciati dopo ``source scripts/container/robot_env.sh``
 (stesso dominio ROS del driver e della camera, 30 di default).
 """
 
@@ -101,7 +101,7 @@ def shared_memory(total_mb: float, free_mb: float) -> Check:
     detail = f"/dev/shm {total_mb:.0f} MB, liberi {free_mb:.0f} MB"
     if total_mb < SHM_MIN_TOTAL_MB:
         return Check(FAIL, "DDS: memoria condivisa", detail + ": container creato senza --ipc host",
-                     "ricreare il container con bash scripts/docker_shell.sh (docs/installazione.md, opzioni del container)")
+                     "ricreare il container con bash scripts/pc/docker_shell.sh (docs/installazione.md, opzioni del container)")
     if free_mb < SHM_MIN_FREE_MB:
         return Check(WARN, "DDS: memoria condivisa", detail, "fastdds shm clean (segmenti di programmi interrotti)")
     return Check(OK, "DDS: memoria condivisa", detail)
@@ -124,7 +124,7 @@ def _age_days(stamp: Any) -> Optional[float]:
 
 
 def intrinsics_quality(data: Dict[str, Any]) -> List[Check]:
-    """Il YAML di ``scripts/calibrate_camera.py`` (formato CameraInfo) ha i valori e sono buoni?"""
+    """Il YAML di ``scripts/container/calibrate_camera.py`` (formato CameraInfo) ha i valori e sono buoni?"""
     out: List[Check] = []
     try:
         w, h = int(data["image_width"]), int(data["image_height"])
@@ -132,7 +132,7 @@ def intrinsics_quality(data: Dict[str, Any]) -> List[Check]:
         d = np.asarray(data["distortion_coefficients"]["data"], float).ravel()
     except (KeyError, TypeError, ValueError) as exc:
         return [Check(FAIL, "intrinseche: struttura", f"campo mancante o non numerico ({exc})",
-                      "rifare: python3 scripts/calibrate_camera.py --realsense")]
+                      "rifare: python3 scripts/container/calibrate_camera.py --realsense")]
     fx, fy, cx, cy = k[0, 0], k[1, 1], k[0, 2], k[1, 2]
     good = (np.isfinite(k).all() and np.isfinite(d).all() and fx > 0 and fy > 0 and 0 < cx < w and 0 < cy < h
             and 0.8 < fx / fy < 1.25)
@@ -142,11 +142,11 @@ def intrinsics_quality(data: Dict[str, Any]) -> List[Check]:
     calib = data.get("calibration") or {}
     rms = calib.get("rms_reprojection_error_px")
     if calib.get("source") == "factory_camera_info":
-        # scripts/import_lab_calibration.py: la mano-occhio del laboratorio usa le intrinseche di fabbrica della D456
+        # scripts/container/import_lab_calibration.py: la mano-occhio del laboratorio usa le intrinseche di fabbrica della D456
         out.append(Check(OK, "intrinseche: provenienza", "valori di fabbrica della camera, gli stessi usati dalla mano-occhio "
                          "del laboratorio (nessun errore di riproiezione da riportare)"))
     elif rms is None:
-        out.append(Check(WARN, "intrinseche: qualita'", "manca rms_reprojection_error_px", "rifare con scripts/calibrate_camera.py"))
+        out.append(Check(WARN, "intrinseche: qualita'", "manca rms_reprojection_error_px", "rifare con scripts/container/calibrate_camera.py"))
     else:
         status = OK if rms < 0.5 else (WARN if rms < 1.0 else FAIL)
         out.append(Check(status, "intrinseche: errore di riproiezione", f"RMS {rms:.3f} px su {calib.get('views', '?')} viste "
@@ -162,13 +162,13 @@ def intrinsics_quality(data: Dict[str, Any]) -> List[Check]:
 
 
 def handeye_quality(data: Dict[str, Any]) -> List[Check]:
-    """Il YAML di ``scripts/calibrate_hand_eye.py solve`` ha superato fit e verifica? La posa della camera e' plausibile?"""
+    """Il YAML di ``scripts/container/calibrate_hand_eye.py solve`` ha superato fit e verifica? La posa della camera e' plausibile?"""
     out: List[Check] = []
     try:
         t = np.asarray(data["T_base_color_optical"], float)
     except (KeyError, TypeError, ValueError):
         return [Check(FAIL, "mano-occhio: struttura", "manca T_base_color_optical",
-                      "eseguire: python3 scripts/calibrate_hand_eye.py collect ... poi solve")]
+                      "eseguire: python3 scripts/container/calibrate_hand_eye.py collect ... poi solve")]
     rigid = (t.shape == (4, 4) and np.isfinite(t).all() and np.allclose(t[3], [0, 0, 0, 1], atol=1e-6)
              and np.allclose(t[:3, :3].T @ t[:3, :3], np.eye(3), atol=1e-4) and abs(np.linalg.det(t[:3, :3]) - 1) < 1e-4)
     if not rigid:
@@ -261,7 +261,7 @@ def check_robot(args) -> List[Check]:
     clash = [f"{i} {x}" for i, a in addrs.items() for x in a if x.startswith("192.168.10.") and i not in mine]
     checks.append(Check(OK if mine else FAIL, "rete: indirizzo del PC",
                         f"{args.pc_ip} su {', '.join(mine)}" if mine else f"nessuna interfaccia ha {args.pc_ip}",
-                        "" if mine else "sul PC: IP 192.168.10.11/24 sulla scheda Ethernet (python3 scripts/check_connections.py robot)"))
+                        "" if mine else "sul PC: IP 192.168.10.11/24 sulla scheda Ethernet (python3 scripts/pc/check_connections.py robot)"))
     if clash:
         checks.append(Check(WARN, "rete: altre interfacce su 192.168.10.x", ", ".join(clash), "scollegarle durante la sessione"))
     ping = _run(["ping", "-c", "3", "-W", "1", args.robot_ip], timeout=8)
@@ -273,21 +273,21 @@ def check_robot(args) -> List[Check]:
     checks.append(Check(OK if version and version[1] == FRI_MINOR_REQUIRED else FAIL, "driver: versione FRI",
                         f"lbr_system_config.yaml dichiara FRI {version[0]}.{version[1]}" if version else "lbr_description non trovato",
                         "" if version and version[1] == FRI_MINOR_REQUIRED else
-                        "bash scripts/ros2_setup.sh e poi source scripts/robot_env.sh (il controller parla FRI 1.16)"))
+                        "bash scripts/container/ros2_setup.sh e poi source scripts/container/robot_env.sh (il controller parla FRI 1.16)"))
     port = udp_port_in_use(_run(["ss", "-ulpn"]) or "", FRI_PORT)
     checks.append(Check(OK if port else WARN, "driver: porta FRI", f"UDP {FRI_PORT} " + ("in ascolto (driver avviato)" if port else "libera"),
                         "" if port else "avviare il driver: ros2 launch lbr_bringup hardware.launch.py "
-                        "ctrl:=lbr_joint_position_command_controller model:=iiwa7 (o bash scripts/robot_tmux.sh)"))
+                        "ctrl:=lbr_joint_position_command_controller model:=iiwa7 (o bash scripts/container/robot_tmux.sh)"))
     checks.append(_shared_memory_now())
     rclpy, qos = _ros()
     if rclpy is None:
-        checks.append(Check(FAIL, "ROS 2", "rclpy non disponibile", "source scripts/robot_env.sh dentro il container"))
+        checks.append(Check(FAIL, "ROS 2", "rclpy non disponibile", "source scripts/container/robot_env.sh dentro il container"))
         return checks
     try:
         from sensor_msgs.msg import JointState
         from lbr_fri_idl.msg import LBRState
     except ImportError as exc:
-        checks.append(Check(FAIL, "ROS 2: messaggi lbr", str(exc), "source scripts/robot_env.sh (workspace FRI 1.16 compilato)"))
+        checks.append(Check(FAIL, "ROS 2: messaggi lbr", str(exc), "source scripts/container/robot_env.sh (workspace FRI 1.16 compilato)"))
         return checks
     got = _sample_topics({"joints": (JointState, "/lbr/joint_states", 10), "state": (LBRState, "/lbr/state", 10)}, args.duration)
     joints = got["joints"]
@@ -334,12 +334,12 @@ def check_camera(args) -> List[Check]:
     else:
         found = realsense_devices(usb)
         checks.append(Check(OK if found else FAIL, "camera: USB", "; ".join(found) if found else "nessuna RealSense vista su USB",
-                            "" if found else "camera in una porta USB 3 del PC; container creato da scripts/docker_shell.sh "
+                            "" if found else "camera in una porta USB 3 del PC; container creato da scripts/pc/docker_shell.sh "
                             "(passa /dev): se e' piu' vecchio, ricrealo"))
     checks.append(_shared_memory_now())
     rclpy, qos = _ros()
     if rclpy is None:
-        checks.append(Check(FAIL, "ROS 2", "rclpy non disponibile", "source scripts/robot_env.sh dentro il container"))
+        checks.append(Check(FAIL, "ROS 2", "rclpy non disponibile", "source scripts/container/robot_env.sh dentro il container"))
         return checks
     from sensor_msgs.msg import CameraInfo, Image
     from pipeline.real import ros_camera
@@ -404,8 +404,8 @@ def check_calibration(args) -> List[Check]:
     data: Dict[str, Any] = {}
     for name, path in files.items():
         if not path.is_file():
-            hint = ("python3 scripts/calibrate_camera.py --realsense (o --video)" if name == "intrinseche" else
-                    "python3 scripts/calibrate_hand_eye.py collect ..., poi solve --verify-samples ...")
+            hint = ("python3 scripts/container/calibrate_camera.py --realsense (o --video)" if name == "intrinseche" else
+                    "python3 scripts/container/calibrate_hand_eye.py collect ..., poi solve --verify-samples ...")
             checks.append(Check(FAIL, f"calibrazione: file {name}", f"{path} non esiste", f"eseguire: {hint}"))
             continue
         try:
@@ -446,13 +446,13 @@ def check_services(args) -> List[Check]:
         except Exception:
             continue
     if reached is None:
-        checks.append(Check(FAIL, "Ollama", "nessun server risponde", "avviare Ollama sul PC: bash scripts/run_ollama.sh"))
+        checks.append(Check(FAIL, "Ollama", "nessun server risponde", "avviare Ollama sul PC: bash scripts/pc/run_ollama.sh"))
     else:
         has = args.llm_model in reached[1]
         checks.append(Check(OK if has else FAIL, "Ollama: modello", f"{reached[0]}: " + (f"{args.llm_model} presente" if has else
                             f"{args.llm_model} assente; modelli: {reached[1]}"), "" if has else f"ollama pull {args.llm_model}"))
     # --- SAM 3
-    # scripts/download_sam3.py scrive in data/external/sam3-prepared (da passare con --sam3-model), non nella cache HF
+    # scripts/container/download_sam3.py scrive in data/external/sam3-prepared (da passare con --sam3-model), non nella cache HF
     local = root / "data/external/sam3-prepared"
     if (local / "config.json").is_file() and any(local.glob("*.safetensors")):
         checks.append(Check(OK, "SAM 3: pesi", f"cartella locale {local.relative_to(root)} (usare --sam3-model {local.relative_to(root)})"))
@@ -463,7 +463,7 @@ def check_services(args) -> List[Check]:
             cached = isinstance(try_to_load_from_cache(SAM3_MODEL_ID, "config.json"), str)
             checks.append(Check(OK if cached else FAIL, "SAM 3: pesi", f"{SAM3_MODEL_ID} " + ("in cache" if cached else
                                 "non scaricato (ne' in cache HF ne' in data/external/sam3-prepared)"),
-                                "" if cached else "python3 scripts/download_sam3.py (serve l'accesso Hugging Face)"))
+                                "" if cached else "python3 scripts/container/download_sam3.py (serve l'accesso Hugging Face)"))
         except ImportError:
             checks.append(Check(WARN, "SAM 3: pesi", "huggingface_hub non installato", ""))
     # --- GraspGen
@@ -490,11 +490,11 @@ def check_services(args) -> List[Check]:
     version = fri_version(config.read_text()) if config.is_file() else None
     checks.append(Check(OK if built and version and version[1] == FRI_MINOR_REQUIRED else FAIL, "workspace ROS 2",
                         f"lbr_bringup {'compilato' if built else 'mancante'}, FRI " + (f"{version[0]}.{version[1]}" if version else "?"),
-                        "" if built and version and version[1] == FRI_MINOR_REQUIRED else "bash scripts/ros2_setup.sh nel container"))
+                        "" if built and version and version[1] == FRI_MINOR_REQUIRED else "bash scripts/container/ros2_setup.sh nel container"))
     kit = root / "third_party/medrob_iiwa_kit"
     kit_ok = (kit / "ros2_ws/install/medrob_lab_demos").is_dir()
     checks.append(Check(OK if kit_ok else WARN, "kit medrob_iiwa_kit", "compilato" if kit_ok else "non compilato",
-                        "" if kit_ok else "bash scripts/ros2_setup.sh"))
+                        "" if kit_ok else "bash scripts/container/ros2_setup.sh"))
     return checks
 
 

@@ -5,8 +5,8 @@ Va lanciato nel container (ha pyrealsense2 e vede la camera USB del PC), con rea
 Prova, per qualche secondo ciascuno, solo colore, solo profondita' e i due insieme, scegliendo profili che il
 collegamento attuale supporta, e dice quanti frame al secondo arrivano.
 
-  python scripts/realsense_probe.py             # diagnosi
-  python scripts/realsense_probe.py --reset     # prima riavvia la camera (reset hardware), poi la diagnosi
+  python scripts/container/realsense_probe.py             # diagnosi
+  python scripts/container/realsense_probe.py --reset     # prima riavvia la camera (reset hardware), poi la diagnosi
 
 Esce con 0 se il colore trasmette, 1 se la camera non c'e', 2 se c'e' ma non trasmette.
 """

@@ -12,7 +12,7 @@ os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
 from huggingface_hub import HfApi, snapshot_download
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DESTINATION = ROOT / "data/external/sam3-prepared"
 PATTERNS = ["*.json", "*.txt", "*.safetensors", "LICENSE"]
 

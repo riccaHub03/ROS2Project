@@ -39,7 +39,7 @@ indicata sopra:
 ```bash
 .venv/bin/python -m pip install -r requirements-robot-description.txt
 .venv/bin/python -m pipeline.robot_assets
-.venv/bin/python scripts/prepare_robotiq_description.py
+.venv/bin/python scripts/container/prepare_robotiq_description.py
 ```
 
 Il frame radice del modello preparato coincide con la convenzione GraspGen
@@ -55,7 +55,7 @@ origine, flangia, limiti e verifica sono descritti in [robot-model.md](robot-mod
 Terminale 1, dalla root `/home/alice/Projects/ROS2Project`:
 
 ```bash
-bash scripts/graspgen_demos.sh server
+bash scripts/gpu/graspgen_demos.sh server
 ```
 
 Lasciare aperto il server dopo `Model loaded and ready for inference` e

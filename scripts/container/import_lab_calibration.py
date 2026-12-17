@@ -7,8 +7,8 @@ handeye.json o config/handeye_current.json (piu' facoltativamente verify.json de
   data/calibration/camera_intrinsics.yaml   CameraInfo YAML (intrinseche con cui e' stata fatta la mano-occhio)
   data/calibration/handeye_result.yaml      mano-occhio nel formato di pipeline.real.calibration (--handeye-yaml)
 
-  python3 scripts/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json    # calibrazione del 3/12
-  python3 scripts/import_lab_calibration.py --handeye <...>/solve_<ora>/handeye.json --verify <...>/verify_<ora>/verify.json
+  python3 scripts/container/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json    # calibrazione del 3/12
+  python3 scripts/container/import_lab_calibration.py --handeye <...>/solve_<ora>/handeye.json --verify <...>/verify_<ora>/verify.json
 
 Non serve ROS. "Verificata su pose nuove" (necessario alla pipeline) solo se la verifica del laboratorio e' GOOD ed entro le
 soglie del progetto (mediana <= 3 mm, massimo <= 6 mm). I file esistenti non si sovrascrivono senza --force.
@@ -25,8 +25,8 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-MAX_MEDIAN_MM, MAX_MAX_MM = 3.0, 6.0          # soglie della verifica, le stesse di scripts/calibrate_hand_eye.py
+ROOT = Path(__file__).resolve().parents[2]
+MAX_MEDIAN_MM, MAX_MAX_MM = 3.0, 6.0          # soglie della verifica, le stesse di scripts/container/calibrate_hand_eye.py
 
 
 def quat_to_matrix(q) -> np.ndarray:

@@ -23,7 +23,7 @@ Il nome dello strumento scelto da `plan` è anche il **prompt di testo di SAM 3*
 | Controlli | `GET /api/tags` (elenco dei modelli installati) |
 
 Ollama "del progetto", sul PC in `.local/ollama/` (binario e modelli dentro la cartella del progetto, niente installazione di
-sistema). Si avvia in un terminale dedicato con `bash scripts/run_ollama.sh` e risponde su `127.0.0.1:11434`; il container, che usa
+sistema). Si avvia in un terminale dedicato con `bash scripts/pc/run_ollama.sh` e risponde su `127.0.0.1:11434`; il container, che usa
 la rete del PC, lo vede allo stesso indirizzo.
 
 **Come la pipeline trova Ollama**, in ordine: `--ollama-url` → variabile `OLLAMA_HOST` → `localhost` → `127.0.0.1`. Il primo che
@@ -33,18 +33,18 @@ risponde vince.
 
 | File | Dove si lancia | Funzione | Varianti e opzioni (predefinito) |
 |---|---|---|---|
-| `scripts/run_ollama.sh` | host del PC del laboratorio, terminale dedicato da lasciare aperto | avvia l'Ollama del progetto su `127.0.0.1:11434` | nessuna opzione; le scelte sono nelle variabili (vedi sotto) |
+| `scripts/pc/run_ollama.sh` | host del PC del laboratorio, terminale dedicato da lasciare aperto | avvia l'Ollama del progetto su `127.0.0.1:11434` | nessuna opzione; le scelte sono nelle variabili (vedi sotto) |
 | `run_pipeline_real.py` | container | tutta la pipeline | `--llm-model M` modello per piano **e** revisione · `--refine-model M` modello diverso solo per la revisione · `--require-llm` niente ripiego se Qwen non risponde · `--llm-timeout S` attesa del piano (**12 s**) · `--ollama-url URL` · `--expected-keyword K` rifiuta un piano con un altro strumento · `--no-refine` salta la revisione · `--refine-votes 1\|2` (**2**) · `--refine-no-image` · `--refine-thinking` · `--refine-timeout S` (**180 s**) · `--refine-rules FILE` |
 | `pipeline/plan.py` | container: `python3 -m pipeline.plan` | solo lo stadio `plan` | `--instruction "…"` · `--model M` (**`qwen2.5:3b`**, vedi avvertenza) · `--tool NOME` forza lo strumento · `--offline` parser a parole chiave, senza Qwen · `--ollama-url` |
 | `pipeline/real/refine.py` | container: `python3 -m pipeline.real.refine` | solo lo stadio `refine` | `--llm-model` (**`qwen3.5:9b`**) · `--votes` · `--no-image` · `--thinking` · `--timeout` · `--max-blade` (**0,30**) · `--max-handle` (**0,40**) · `--margin` (**0,03**) · `--no-shape-hints` · `--rules` |
 | `config/segmentation_rules.md` | — | regole in italiano che Qwen legge per etichettare le fette | si modifica a mano; il file e il suo hash finiscono nel report |
-| `scripts/check_services.sh` | container | controlla Ollama raggiungibile e **modello installato** | `--llm-model M` (**`qwen3.5:9b`**): passare lo stesso modello della pipeline |
+| `scripts/container/check_services.sh` | container | controlla Ollama raggiungibile e **modello installato** | `--llm-model M` (**`qwen3.5:9b`**): passare lo stesso modello della pipeline |
 
 ### Comandi tipici
 
 ```bash
-bash scripts/run_ollama.sh                                     # PC del laboratorio, terminale dedicato
-bash scripts/check_services.sh --llm-model qwen3.5:4b          # nel container
+bash scripts/pc/run_ollama.sh                                     # PC del laboratorio, terminale dedicato
+bash scripts/container/check_services.sh --llm-model qwen3.5:4b          # nel container
 python3 run_pipeline_real.py ... --llm-model qwen3.5:4b --require-llm --llm-timeout 90           # stesso modello per tutto
 python3 run_pipeline_real.py ... --llm-model qwen3.5:4b --refine-model qwen3.5:9b --require-llm  # piano veloce, revisione accurata
 ```
@@ -73,14 +73,14 @@ python3 run_pipeline_real.py ... --llm-model qwen3.5:4b --refine-model qwen3.5:9
 curl -s http://127.0.0.1:11434/api/tags          # Ollama risponde? quali modelli ha?
 ollama list                                       # stessi modelli, dal terminale dove gira Ollama
 ollama pull qwen3.5:4b                            # se il modello manca
-bash scripts/check_services.sh --llm-model qwen3.5:4b
+bash scripts/container/check_services.sh --llm-model qwen3.5:4b
 ```
 
 ## Problemi visti e rimedi
 
 | Sintomo | Causa | Rimedio |
 |---|---|---|
-| `Ollama: nessun server risponde` | servizio spento, oppure URL sbagliato dal container | avviare `bash scripts/run_ollama.sh`; `--ollama-url http://<host>:11434/v1/chat/completions` |
+| `Ollama: nessun server risponde` | servizio spento, oppure URL sbagliato dal container | avviare `bash scripts/pc/run_ollama.sh`; `--ollama-url http://<host>:11434/v1/chat/completions` |
 | `modello assente` | modello non scaricato in *quell'* Ollama (quello del progetto e uno di sistema hanno modelli separati) | `ollama pull <modello>` nell'Ollama che si usa |
 | il piano scade al primo tentativo | modello freddo, `--llm-timeout` 12 s | `--llm-timeout 90` |
 | la revisione risponde HTTP 400 | la build di Ollama o il modello non accetta immagini | `--refine-no-image` |

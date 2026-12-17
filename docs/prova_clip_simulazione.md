@@ -8,7 +8,7 @@ Nel frame 300 Qwen ha prodotto il target `surgical scissors` dall'istruzione esp
 
 ## Come è stato costruito il collegamento
 
-`scripts/test_clip_sim.py` legge il report originale della cattura reale, la nuvola e le prese, verifica l'hash del PLY e la provenienza del server e non modifica i report sorgente. Il simulatore ordinario continua a richiedere una cattura simulata: l'adattatore per clip è separato e non abilita l'esecuzione su hardware.
+`scripts/container/test_clip_sim.py` legge il report originale della cattura reale, la nuvola e le prese, verifica l'hash del PLY e la provenienza del server e non modifica i report sorgente. Il simulatore ordinario continua a richiedere una cattura simulata: l'adattatore per clip è separato e non abilita l'esecuzione su hardware.
 
 1. La nuvola salvata e le prese erano nel riferimento nominale usato dalla pipeline reale. Per ritornare al frame ottico si usa l'inversa della matrice camera→base salvata nella cattura.
 2. Si applica `T_world_from_color_nominal` della clip, ricavata dal piano della registrazione. Poi si trasla l'intera scena in modo da posizionare lo strumento sul vassoio sorgente simulato. **La stessa trasformazione rigida viene applicata a tutti i punti, alle basi pinza e ai TCP dei candidati.** La matrice completa è nel manifest.
@@ -33,7 +33,7 @@ Da una root già predisposta con asset iiwa/Robotiq e risultati GraspGen salvati
 ```bash
 cd /home/alice/Desktop/ROS2Project/ROS2Project
 MPLCONFIGDIR=/tmp/ros2project-mpl OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 \
-  .venv/bin/python scripts/test_clip_sim.py \
+  .venv/bin/python scripts/container/test_clip_sim.py \
   --run-dir data/outputs/clip_graspgen_200 \
   --out-dir data/outputs/clip_sim_nuova \
   --omit-return --video

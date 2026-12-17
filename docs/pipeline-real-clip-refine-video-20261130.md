@@ -64,12 +64,12 @@ al posto di GraspGen.
 - Python della repo: `.venv/bin/python`.
 - SAM 3: checkpoint già presente in `data/external/sam3-prepared`, eseguito su CUDA.
 - Ollama locale: `.local/ollama/bin/ollama`, servizio avviato con
-  `bash scripts/run_ollama.sh`. Lo script mantiene l'LLM su CPU e libera il modello
+  `bash scripts/pc/run_ollama.sh`. Lo script mantiene l'LLM su CPU e libera il modello
   dopo l'inferenza per lasciare la GPU a SAM 3 e GraspGen.
 - All'inizio era disponibile soltanto `qwen2.5:3b`. Per il refine visivo è stato
   richiesto il download di `qwen3.5:4b` nello stesso archivio locale del progetto.
 - GraspGen: immagine Docker già presente `ros2project-graspgen:cuda121`, avviata
-  con `bash scripts/graspgen_demos.sh server`; porta 5556 sul solo loopback.
+  con `bash scripts/gpu/graspgen_demos.sh server`; porta 5556 sul solo loopback.
 - Codice GraspGen verificato dal wrapper: revisione
   `2dd8852e1be60f5f9d277fafcc621835cdf59110`, planner `diffusion`, generatore e
   discriminatore `robotiq_2f_140` con backbone PointNet.
@@ -85,7 +85,7 @@ al posto di GraspGen.
 | `pipeline/real/refine.py` | Stesso principio per l'API nativa Ollama: salva richiesta completa con schema JSON, opzioni, testo e immagine base64; salva anche la vista PNG e la risposta integrale di ciascun voto. Gli artefatti sono registrati prima di validare la risposta e restano disponibili se il modello rifiuta la maschera. |
 | `pipeline/real/pipeline.py` | Aggiunge `--evidence-video` e lo stadio finale `video`. L'opzione richiede sorgente clip, simulazione e refine con due voti; abilita anche la registrazione PyBullet. |
 | `pipeline/real/evidence_video.py` | Nuovo renderer dalle evidenze salvate. Mostra istruzione, frame originale e ritaglio, prompt completi del planner, SAM 3, entrambi i prompt e le risposte del refine, zona applicata, tutti i candidati di ogni batch, correzione geometrica della presa scelta, filmato PyBullet ed esito. Produce un manifest con capitoli, timeline dei candidati e SHA-256 dei file sorgente. |
-| `scripts/test_clip_sim.py` | Corregge la costruzione del piccolo involucro convesso: SciPy ConvexHull sulle coordinate normalizzate, facce applicate ai vertici originali senza il filtro automatico di Trimesh, normali coerenti. Nessuna estrusione, punto aggiunto o modifica della scala metrica. Restano i controlli di volume e dimensione minima. |
+| `scripts/container/test_clip_sim.py` | Corregge la costruzione del piccolo involucro convesso: SciPy ConvexHull sulle coordinate normalizzate, facce applicate ai vertici originali senza il filtro automatico di Trimesh, normali coerenti. Nessuna estrusione, punto aggiunto o modifica della scala metrica. Restano i controlli di volume e dimensione minima. |
 | `tests/test_real_evidence.py` | Verifica corrispondenza richiesta inviata/salvata, conservazione delle immagini e dei prompt anche in caso di rifiuto, vincoli CLI e distinzione scartato/scelto/non verificato. Controlla che ogni frame del filmato sorgente venga mantenuto. Le immagini e le pose sintetiche dei test non sono risultati dell'esecuzione. |
 | `tests/test_clip_sim.py` | Aggiunge la verifica che il piccolo hull sia chiuso, abbia il volume geometrico atteso e usi soltanto vertici osservati, senza alterarne le dimensioni. |
 | Questo documento | Registra dati, comandi, modifiche, errori osservati e risultati verificati. |

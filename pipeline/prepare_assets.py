@@ -16,7 +16,7 @@ def main():
     revision = subprocess.check_output(["git", "-c", f"safe.directory={repo}", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
     if revision != REVISION:
         raise RuntimeError(f"Existing Robotiq checkout is {revision}, expected {REVISION}; source left untouched")
-    subprocess.run(["python3", str(ROOT / "scripts/prepare_robotiq_description.py")], check=True)
+    subprocess.run(["python3", str(ROOT / "scripts/container/prepare_robotiq_description.py")], check=True)
     metadata, urdf = prepared_description()
     print(f"Portable Robotiq ready: {urdf}; revision {metadata['revision']}")
     print("Keep your SAM3 weights and surgical STL files in data/external and data/inputs as documented.")

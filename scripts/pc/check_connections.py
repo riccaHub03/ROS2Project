@@ -4,12 +4,12 @@
 Lavora sotto ROS e prima del container: guarda i cavi, gli indirizzi e la porta FRI del PC con Ubuntu. Non muove nulla, non
 serve ROS, solo la libreria standard di Python. Si lancia sul PC (o nel container, che usa la rete del PC).
 
-  python3 scripts/check_connections.py                    # camera + robot
-  python3 scripts/check_connections.py camera --probe     # anche la diagnosi della RealSense (apre la camera ~15 s)
-  python3 scripts/check_connections.py robot
-  python3 scripts/check_connections.py fri-listen         # ascolta i pacchetti FRI: driver SPENTO, poi avvia LBRServer
+  python3 scripts/pc/check_connections.py                    # camera + robot
+  python3 scripts/pc/check_connections.py camera --probe     # anche la diagnosi della RealSense (apre la camera ~15 s)
+  python3 scripts/pc/check_connections.py robot
+  python3 scripts/pc/check_connections.py fri-listen         # ascolta i pacchetti FRI: driver SPENTO, poi avvia LBRServer
 
-Poi i controlli ROS 2 nel container: bash scripts/check_robot.sh e bash scripts/check_camera.sh. Guida: docs/guida/README.md
+Poi i controlli ROS 2 nel container: bash scripts/container/check_robot.sh e bash scripts/check_camera.sh. Guida: docs/guida/README.md
 Stampa OK / WARN / FAIL con il rimedio, scrive data/outputs/checks_connections.json ed esce con 1 se c'e' un FAIL.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ROBOT_IP, PC_IP, FRI_PORT = "192.168.10.10", "192.168.10.11", 30200
 OK, WARN, FAIL, SKIP, INFO = "OK", "WARN", "FAIL", "SKIP", "INFO"
 results: list[dict] = []
@@ -90,7 +90,7 @@ def check_camera(args) -> None:
 
 def probe_camera() -> None:
     """Diagnosi vera (apre la camera): serve pyrealsense2, che c'e' nel container."""
-    out = run([sys.executable, str(ROOT / "scripts/realsense_probe.py")], timeout=120)
+    out = run([sys.executable, str(ROOT / "scripts/container/realsense_probe.py")], timeout=120)
     where = "Python locale"
     if not out:
         add(SKIP, "diagnosi RealSense", "non eseguita (pyrealsense2 manca?): lanciala nel container, che lo ha")
@@ -99,7 +99,7 @@ def probe_camera() -> None:
     verdict = re.search(r"ESITO: (.*)", out)
     text = (f"USB {usb[1]}; " if usb else "") + (verdict[1] if verdict else out.strip().splitlines()[-1])
     status = OK if verdict and "trasmette colore e profondita'" in verdict[1] else WARN if verdict and "colore trasmette" in verdict[1] else FAIL
-    add(status, f"diagnosi RealSense ({where})", text, "" if status == OK else "porta/cavo USB 3; chiudi il Viewer; scripts/realsense_probe.py --reset")
+    add(status, f"diagnosi RealSense ({where})", text, "" if status == OK else "porta/cavo USB 3; chiudi il Viewer; scripts/container/realsense_probe.py --reset")
 
 
 # ------------------------------------------------------------------------------------------------ robot
@@ -133,7 +133,7 @@ def check_robot(args) -> None:
     got = re.search(r"(\d+) (?:packets )?received", ping)
     alive = bool(got and int(got[1]) > 0)
     add(OK if alive else FAIL, "controller KUKA", f"ping {args.robot_ip}: " + ("risponde" if alive else "nessuna risposta"),
-        "" if alive else "cavo in X66, controller acceso, IP del PC corretto; poi scripts/check_connections.py fri-listen")
+        "" if alive else "cavo in X66, controller acceso, IP del PC corretto; poi scripts/pc/check_connections.py fri-listen")
     users = port_users("u", FRI_PORT)
     add(INFO, "porta FRI", f"UDP {FRI_PORT} " + ("in uso: un driver e' avviato" if users else "libera: driver spento"))
 
@@ -199,7 +199,7 @@ def main() -> int:
         fri_listen(args)
     failed = any(r["status"] == FAIL for r in results)
     print("\nESITO:", "ci sono FAIL: segui i rimedi (->) prima di avviare driver e camera" if failed else
-          "collegamenti a posto: ora i controlli ROS 2 nel container (bash scripts/check_robot.sh, check_camera.sh)")
+          "collegamenti a posto: ora i controlli ROS 2 nel container (bash scripts/container/check_robot.sh, check_camera.sh)")
     try:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps({"group": args.group, "time": time.strftime("%Y-%m-%dT%H:%M:%S"),

@@ -254,7 +254,7 @@ KUKA con la smartPAD e il PC con la GPU per GraspGen.
 \toprule
 \textbf{Sigla} & \textbf{Dove} & \textbf{Come ci si arriva} \\ \midrule\endhead
 \HOST & il PC con Ubuntu, fuori dal container & terminale normale \\
-\CONT & il container ROS~2 del progetto (\code{/workspace}) & \code{bash} \code{scripts/docker_shell.sh}; per robot e camera \textbf{in ogni terminale} \code{source} \code{scripts/robot_env.sh} \\
+\CONT & il container ROS~2 del progetto (\code{/workspace}) & \code{bash} \code{scripts/pc/docker_shell.sh}; per robot e camera \textbf{in ogni terminale} \code{source} \code{scripts/container/robot_env.sh} \\
 \GPU & il PC con la scheda NVIDIA che ospita GraspGen & SSH \\
 \PAD & il pannello del KUKA & --- \\
 \bottomrule
@@ -268,12 +268,12 @@ Non è un terzo posto.
 \subsection{Il container del progetto}
 
 \begin{cmd}{cHost}
-bash scripts/docker_shell.sh build    # una volta: l'immagine (~8 GB)
-bash scripts/docker_shell.sh          # crea (la prima volta) o riapre il container
+bash scripts/pc/docker_shell.sh build    # una volta: l'immagine (~8 GB)
+bash scripts/pc/docker_shell.sh          # crea (la prima volta) o riapre il container
 xhost +local:                         # solo se le finestre non si aprono
 \end{cmd}
 
-Lo script crea il container con queste opzioni (\code{scripts/docker_shell.sh}):
+Lo script crea il container con queste opzioni (\code{scripts/pc/docker_shell.sh}):
 
 \begin{longtable}{@{}P{4.6cm}P{11.4cm}@{}}
 \toprule
@@ -297,15 +297,15 @@ senza \code{--ipc} \code{host}) ha causato il problema del 16 dicembre: il drive
 Dentro il container, una volta:
 
 \begin{cmd}{cCont}
-bash scripts/ros2_setup.sh                                # lbr-stack FRI 1.16 in ROS2_workspace + kit del laboratorio (10-20 min)
+bash scripts/container/ros2_setup.sh                                # lbr-stack FRI 1.16 in ROS2_workspace + kit del laboratorio (10-20 min)
 env -u PYTHONPATH python3 -m pipeline.prepare_assets       # URDF iiwa 7 e Robotiq 2F-140 alle revisioni fissate
-python3 scripts/download_sam3.py                          # pesi di SAM 3 in data/external/sam3-prepared (accesso Hugging Face)
+python3 scripts/container/download_sam3.py                          # pesi di SAM 3 in data/external/sam3-prepared (accesso Hugging Face)
 \end{cmd}
 
 E in \textbf{ogni} terminale che parla col robot o con la camera:
 
 \begin{cmd}{cCont}
-source scripts/robot_env.sh      # ROS 2 Humble + lbr-stack + kit + profilo DDS + ROS_DOMAIN_ID=30 + PYTHONPATH del progetto
+source scripts/container/robot_env.sh      # ROS 2 Humble + lbr-stack + kit + profilo DDS + ROS_DOMAIN_ID=30 + PYTHONPATH del progetto
 \end{cmd}
 
 \begin{perche}[: cosa fa \code{robot_env.sh}]
@@ -452,7 +452,7 @@ container (rete \code{host}) lo trova lì.
 
 Si usa l'Ollama ``del progetto'' (\code{.local/ollama/}, binario e modelli nella cartella del progetto, nessuna installazione di sistema):
 \begin{cmd}{cHost}
-bash scripts/run_ollama.sh        # terminale dedicato; risponde su 127.0.0.1:11434
+bash scripts/pc/run_ollama.sh        # terminale dedicato; risponde su 127.0.0.1:11434
 \end{cmd}
 Le variabili che imposta: \code{OLLAMA_KEEP_ALIVE=0} (Qwen libera la RAM subito dopo la risposta, prima che SAM~3 carichi i suoi pesi);
 \code{OLLAMA_MAX_LOADED_MODELS=1} e \code{OLLAMA_NUM_PARALLEL=1} (un modello e una richiesta alla volta, memoria prevedibile);
@@ -480,7 +480,7 @@ Il server GraspGen gira sul \GPU\ nel container \code{ros2project-graspgen} (CUD
 
 \begin{cmd}{cGPU}
 docker start ros2project-graspgen            # se il container esiste ed e' fermo
-bash scripts/graspgen_demos.sh server        # oppure il server in primo piano, con i controlli di integrita'
+bash scripts/gpu/graspgen_demos.sh server        # oppure il server in primo piano, con i controlli di integrita'
 \end{cmd}
 Il tunnel si apre in un terminale dedicato \textbf{fuori dal container}, dove ci sono le chiavi SSH:
 \begin{cmd}{cHost}
@@ -516,7 +516,7 @@ sempre \code{127.0.0.1:5556}, ovunque giri davvero il server.
   \item \code{lbr_link_0} $\rightarrow$ \code{lbr_link_ee}: la pubblica \code{robot_state_publisher} del driver su \code{/tf}, dai giunti
         misurati. \textbf{Solo con la sessione FRI attiva} (vedi §\ref{sec:modalita}).
   \item \code{lbr_link_0} $\rightarrow$ camera: è il risultato della \textbf{calibrazione mano-occhio}, pubblicato come TF statica con
-        \code{ros2} \code{run} \code{tf2_ros} \code{static_transform_publisher} in un terminale dedicato. \code{scripts/import_lab_calibration.py} stampa il
+        \code{ros2} \code{run} \code{tf2_ros} \code{static_transform_publisher} in un terminale dedicato. \code{scripts/container/import_lab_calibration.py} stampa il
         comando \code{publish_tf_command} (verso \code{camera_link}: \code{realsense2_camera} aggiunge da sé il frame ottico).
   \item La pipeline vuole il \textbf{frame ottico} (x a destra, y in basso, z in avanti), non \code{camera_link}.
 \end{itemize}
@@ -537,8 +537,8 @@ sempre \code{127.0.0.1:5556}, ovunque giri davvero il server.
 \code{static_transform_publisher} & comando stampato da \code{import_lab_calibration.py} & TF della calibrazione mano-occhio \\
 \code{pipeline_real_capture} & stadio \code{capture} (\code{pipeline/real/ros_camera.py}) & legge un fotogramma RGB-D sincronizzato e la TF, poi si chiude \\
 \code{pipeline_fri_stream} & stadio \code{robot} (\code{pipeline/real/fri_stream.py}) & invia il percorso validato \\
-\code{pipeline_checks} & \code{scripts/check_*.sh} & legge i topic per i controlli, non pubblica nulla \\
-\code{calibrate_hand_eye} & \code{scripts/calibrate_hand_eye.py} \code{collect} & legge immagini e TF per la mano-occhio del progetto \\
+\code{pipeline_checks} & \code{scripts/container/check_*.sh} & legge i topic per i controlli, non pubblica nulla \\
+\code{calibrate_hand_eye} & \code{scripts/container/calibrate_hand_eye.py} \code{collect} & legge immagini e TF per la mano-occhio del progetto \\
 nodi del kit & \code{move_demo.py}, \code{sim_to_real_mirror}, \code{mirror_view}, \code{cartesian_jog} & programmi del laboratorio che muovono il robot \\
 \bottomrule
 \end{longtable}
@@ -595,7 +595,7 @@ Il driver pubblica \code{/lbr/joint_states} e la TF della flangia \textbf{solo c
 \begin{longtable}{@{}P{4.6cm}P{3cm}P{3.8cm}P{4.6cm}@{}}
 \toprule
 \textbf{Programma} & \textbf{Col robot} & \textbf{In T1} & \textbf{In AUT} \\ \midrule\endhead
-\code{scripts/check_robot.sh} & legge & tasti premuti durante il controllo (2~s) & funziona, WARN ``modalità AUT'' \\
+\code{scripts/container/check_robot.sh} & legge & tasti premuti durante il controllo (2~s) & funziona, WARN ``modalità AUT'' \\
 \code{run_pipeline_real.py} \code{--source} \code{ros2} & legge la TF alla cattura & tasti premuti durante la cattura & funziona \\
 \code{run_pipeline_real.py} \code{--execute-robot}, \code{fri_stream} & \textbf{muove} & scrivere \code{MOVE}, tasti premuti fino a ``done'' & rifiuta senza \code{--robot-aut} / \code{--aut}; con l'opzione \code{MOVE} + 3~s \\
 \code{move_demo.py} (kit) & \textbf{muove} & ok; \code{--yes} salta la domanda & rifiuta senza \code{--aut}; con l'opzione \code{y} + 3~s \\
@@ -608,15 +608,15 @@ toolkit di calibrazione & \textbf{muove} sulle pose & tasti premuti & \code{--au
 \subsection{Avvio: sempre driver prima, LBRServer dopo}
 
 \begin{enumerate}
-  \item \HOST: \code{python3} \code{scripts/check_connections.py} \code{robot}, poi \code{ping} \code{192.168.10.10}.
-  \item \CONT: \code{source} \code{scripts/robot_env.sh}, poi il driver:
+  \item \HOST: \code{python3} \code{scripts/pc/check_connections.py} \code{robot}, poi \code{ping} \code{192.168.10.10}.
+  \item \CONT: \code{source} \code{scripts/container/robot_env.sh}, poi il driver:
 \begin{cmd}{cCont}
 ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7
 \end{cmd}
         Stampa \code{Awaiting} \code{robot} \code{heartbeat} finché LBRServer non parte.
   \item \PAD: Applicazioni $\rightarrow$ \textbf{LBRServer}. Nei dialoghi:\newline \textbf{10} · \textbf{192.168.10.11} ·
         \textbf{POSITION\_CONTROL} · \textbf{POSITION}.\newline T1: consenso + Start tenuti; AUT: Start una volta.
-  \item \CONT: \code{bash} \code{scripts/check_robot.sh}.
+  \item \CONT: \code{bash} \code{scripts/container/check_robot.sh}.
 \end{enumerate}
 
 \begin{attenzione}[: la regola d'oro]
@@ -771,8 +771,8 @@ La procedura \textbf{ufficiale} è il toolkit del laboratorio \code{third_party/
 \textbf{21,45~mm}). Il risultato si porta nei file della pipeline con il convertitore, poi si pubblica la TF statica:
 
 \begin{cmd}{cCont}
-python3 scripts/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json   # -> data/calibration/*.yaml
-bash scripts/check_calibration.sh
+python3 scripts/container/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json   # -> data/calibration/*.yaml
+bash scripts/container/check_calibration.sh
 # in un terminale dedicato, il comando stampato dal convertitore:
 #   publish_tf_command   (lbr_link_0 -> camera_link)
 \end{cmd}
@@ -808,7 +808,7 @@ della scacchiera nell'immagine) il toolkit ricava dove sta la camera rispetto al
 
 In \textbf{ogni} terminale della calibrazione (driver, camera e script devono stare nello stesso \code{ROS_DOMAIN_ID}):
 \begin{cmd}{cCont}
-source scripts/robot_env.sh                          # lbr-stack del progetto e dominio 30, come il driver
+source scripts/container/robot_env.sh                          # lbr-stack del progetto e dominio 30, come il driver
 source third_party/iiwa_d456_calibration/env.sh      # stesso LBR_WS; profilo DDS per le immagini 1280x720
 cd third_party/iiwa_d456_calibration
 \end{cmd}
@@ -839,7 +839,7 @@ python3 scripts/handeye_collect.py --board config/board_chessboard_5x7_21mm.json
 python3 scripts/handeye_solve.py results/handeye_<ora> --install
 python3 scripts/handeye_verify.py --move --aut                                   # in T1 senza --aut
 \end{cmd}
-Poi il risultato entra nella pipeline con \code{scripts/import_lab_calibration.py} (§\ref{sec:calib-uso}), passando \code{handeye.json} e
+Poi il risultato entra nella pipeline con \code{scripts/container/import_lab_calibration.py} (§\ref{sec:calib-uso}), passando \code{handeye.json} e
 \code{verify.json}.
 
 \begin{longtable}{@{}P{3.2cm}P{12.8cm}@{}}
@@ -939,7 +939,7 @@ non ci sono: lì si usano gli script passo per passo della sezione precedente, c
 Il kit viene dal repository del laboratorio \code{jackysqing-max/medrob-iiwa-kit} (commit \code{196769a}), copiato in
 \code{third_party/medrob_iiwa_kit} senza modifiche. È il modo ``ufficiale'' del laboratorio di muovere il robot dal PC, e la pipeline
 ne usa tre cose: il driver alle stesse versioni, il profilo DDS e le regole di sicurezza di \code{move_demo.py}, riprese in
-\code{fri_stream.py}. Nel container lo compila \code{scripts/ros2_setup.sh} (passo 4) e lo carica \code{scripts/robot_env.sh}, che
+\code{fri_stream.py}. Nel container lo compila \code{scripts/container/ros2_setup.sh} (passo 4) e lo carica \code{scripts/container/robot_env.sh}, che
 chiama l'\code{env.sh} del kit.
 
 \subsection{Il mirror: il robot copia un gemello simulato}
@@ -971,7 +971,7 @@ che filtra, limita e si può disarmare in ogni momento.
 \end{perche}
 
 \begin{cmd}{cCont}
-bash scripts/robot_tmux.sh      # nel container: R, S, M in tmux; Ctrl-b d per staccarsi; tmux kill-session -t medrob per chiudere
+bash scripts/container/robot_tmux.sh      # nel container: R, S, M in tmux; Ctrl-b d per staccarsi; tmux kill-session -t medrob per chiudere
 \end{cmd}
 \begin{cmd}{cHost}
 bash third_party/medrob_iiwa_kit/scripts/open_mirror_windows.sh    # solo Linux, kit installato sul PC: le stesse finestre con gnome-terminal
@@ -1014,7 +1014,7 @@ Poi LBRServer sulla smartPAD, e nella finestra (un clic dentro, perché riceva i
 
 \subsection{I programmi del kit}
 
-Tutti si lanciano nel container dopo \code{source} \code{scripts/robot_env.sh}, con il driver acceso.
+Tutti si lanciano nel container dopo \code{source} \code{scripts/container/robot_env.sh}, con il driver acceso.
 
 \begin{longtable}{@{}P{4.2cm}P{6.4cm}P{5.4cm}@{}}
 \toprule
@@ -1079,9 +1079,9 @@ comandano il robot.
 \code{twin/*.urdf.in}, \code{twin/*.json.in} & modello e progetto del gemello; \code{configure_assets.py} ci scrive i percorsi del PC \\
 \multicolumn{2}{@{}l}{\textbf{Script \code{scripts/}}} \\
 \code{env.sh} & ROS~2 Humble + lbr-stack + kit + profilo DDS (lo carica \code{robot_env.sh}) \\
-\code{install.sh} & installazione sul PC Linux (nel container fa lo stesso \code{scripts/ros2_setup.sh} del progetto) \\
+\code{install.sh} & installazione sul PC Linux (nel container fa lo stesso \code{scripts/container/ros2_setup.sh} del progetto) \\
 \code{setup_network.sh} & imposta 192.168.10.11/24 sulla scheda e prova il ping al controller (PC Linux) \\
-\code{open_mirror_windows.sh} & le tre finestre R, S, M con \code{gnome-terminal} (nel container: \code{scripts/robot_tmux.sh}) \\
+\code{open_mirror_windows.sh} & le tre finestre R, S, M con \code{gnome-terminal} (nel container: \code{scripts/container/robot_tmux.sh}) \\
 \code{mirror_demo_auto.py} & dimostrazione del mirror da soli in T1, con le mani sulla smartPAD \\
 \code{analyze_mirror_log.py} & controllo di una prova del mirror dal suo log CSV \\
 \code{twist_mock.sh} & mock di lbr-stack con lo stato FRI, per provare la finestra cartesiana \\
@@ -1104,11 +1104,11 @@ Tutto quello che nel progetto si può lanciare ``per vedere che funziona'', dal 
 \toprule
 \textbf{Demo} & \textbf{Dove} & \textbf{Robot} & \textbf{Cosa mostra} \\ \midrule\endhead
 \multicolumn{4}{@{}l}{\textbf{Senza robot}} \\
-\code{scripts/test_clip.py} \code{--depth-scale} \code{S} \code{--expected-keyword} \code{scissors} & \CONT & no & la pipeline su una registrazione: cattura, SAM~3, nuvola, prese (\code{--stop-after} \pred{grasp}, \code{--sam3-device} \pred{cpu}) \\
-\code{scripts/test_clip_sim.py} \code{--run-dir} \code{--out-dir} & \CONT & no & il risultato di \code{test_clip.py} nel pick-and-place simulato; \code{--video} per un MP4 \\
+\code{scripts/container/test_clip.py} \code{--depth-scale} \code{S} \code{--expected-keyword} \code{scissors} & \CONT & no & la pipeline su una registrazione: cattura, SAM~3, nuvola, prese (\code{--stop-after} \pred{grasp}, \code{--sam3-device} \pred{cpu}) \\
+\code{scripts/container/test_clip_sim.py} \code{--run-dir} \code{--out-dir} & \CONT & no & il risultato di \code{test_clip.py} nel pick-and-place simulato; \code{--video} per un MP4 \\
 \code{run_pipeline_real.py} \code{--source} \code{clip} & \CONT & no & la pipeline intera su una registrazione, fino a \code{simulate} \\
-\code{bash} \code{scripts/graspgen_demos.sh} \code{demo-pc} / \code{demo-mesh} / \code{demo-scene} & \GPU & no & le demo ufficiali di GraspGen (nuvola, mesh, scena) \\
-\code{bash} \code{scripts/graspgen_demos.sh} \code{smoke-gpu} & \GPU & no & CUDA, estensione PointNet e campionatore di GraspGen funzionano \\
+\code{bash} \code{scripts/gpu/graspgen_demos.sh} \code{demo-pc} / \code{demo-mesh} / \code{demo-scene} & \GPU & no & le demo ufficiali di GraspGen (nuvola, mesh, scena) \\
+\code{bash} \code{scripts/gpu/graspgen_demos.sh} \code{smoke-gpu} & \GPU & no & CUDA, estensione PointNet e campionatore di GraspGen funzionano \\
 \code{scripts/test_all_mock.sh} (kit), \code{tests/mock_e2e.sh} (calibrazione) & \CONT & mock & mirror, programmi, finestra cartesiana, calibrazione intera su lbr-stack mock \\
 \code{run_pipeline_real.py} \code{--robot-dry-run} & \CONT & no & lo stadio \code{robot} controlla tutto ma non manda comandi \\
 \multicolumn{4}{@{}l}{\textbf{Col robot} (prima in T1, piano; poi eventualmente in AUT)} \\
@@ -1155,13 +1155,13 @@ pick-and-place e l'esecuzione del percorso validato.
 \begin{longtable}{@{}P{5.2cm}P{1.9cm}P{8.9cm}@{}}
 \toprule
 \textbf{Comando} & \textbf{Dove} & \textbf{Cosa controlla} \\ \midrule\endhead
-\code{python3} \code{scripts/check_connections.py} & \HOST & collegamenti fisici senza ROS: camera USB (\code{camera} \code{[--probe]}), cavo, IP, firewall \code{ufw}, ping (\code{robot}) \\
-\code{python3} \code{scripts/check_connections.py} \code{fri-listen} & \HOST & con il driver \textbf{spento}: ascolta i pacchetti FRI mentre si avvia LBRServer (\pred{30~s}) \\
-\code{bash} \code{scripts/check_services.sh} & \CONT & Ollama e modello, pesi SAM~3, server GraspGen, URDF, workspace FRI 1.16 \\
-\code{bash} \code{scripts/check_calibration.sh} & \CONT & file di calibrazione presenti, completi, di buona qualità e coerenti \\
-\code{bash} \code{scripts/check_robot.sh} & \CONT & IP, ping, versione FRI, porta 30200, memoria condivisa, giunti, sessione, modalità, controller \\
-\code{bash} \code{scripts/check_camera.sh} & \CONT & USB, memoria condivisa, topic, un fotogramma RGB-D, coerenza con la calibrazione \\
-\code{bash} \code{scripts/check_all.sh} & \CONT & i quattro controlli ROS~2 nell'ordine \\
+\code{python3} \code{scripts/pc/check_connections.py} & \HOST & collegamenti fisici senza ROS: camera USB (\code{camera} \code{[--probe]}), cavo, IP, firewall \code{ufw}, ping (\code{robot}) \\
+\code{python3} \code{scripts/pc/check_connections.py} \code{fri-listen} & \HOST & con il driver \textbf{spento}: ascolta i pacchetti FRI mentre si avvia LBRServer (\pred{30~s}) \\
+\code{bash} \code{scripts/container/check_services.sh} & \CONT & Ollama e modello, pesi SAM~3, server GraspGen, URDF, workspace FRI 1.16 \\
+\code{bash} \code{scripts/container/check_calibration.sh} & \CONT & file di calibrazione presenti, completi, di buona qualità e coerenti \\
+\code{bash} \code{scripts/container/check_robot.sh} & \CONT & IP, ping, versione FRI, porta 30200, memoria condivisa, giunti, sessione, modalità, controller \\
+\code{bash} \code{scripts/container/check_camera.sh} & \CONT & USB, memoria condivisa, topic, un fotogramma RGB-D, coerenza con la calibrazione \\
+\code{bash} \code{scripts/container/check_all.sh} & \CONT & i quattro controlli ROS~2 nell'ordine \\
 \code{python3} \code{-m} \code{pipeline.real.preflight} & \CONT & la stessa configurazione della pipeline, senza muovere nulla \\
 \bottomrule
 \end{longtable}
@@ -1176,15 +1176,15 @@ rimediare, scrive \code{data/outputs/checks_<gruppo>.json} ed esce con 1 se c'è
 \toprule
 \textbf{\#} & \textbf{Dove} & \textbf{Cosa} \\ \midrule\endhead
 0 & --- & Cavi \textbf{diretti}: Ethernet dalla scheda del PC alla X66; camera in una porta USB~3 del PC. Robot acceso con l'interruttore verde \textbf{Q1} del controller (la smartPAD non ha un interruttore). \\
-1 & \HOST & \code{python3} \code{scripts/check_connections.py} \\
-2 & \HOST & \code{bash} \code{scripts/run_ollama.sh} (terminale dedicato) \\
+1 & \HOST & \code{python3} \code{scripts/pc/check_connections.py} \\
+2 & \HOST & \code{bash} \code{scripts/pc/run_ollama.sh} (terminale dedicato) \\
 3 & \GPU\ + \HOST & server GraspGen e tunnel SSH (solo per \code{grasp} e oltre) \\
-4 & \HOST\ $\rightarrow$ \CONT & \code{bash} \code{scripts/docker_shell.sh}, poi \code{source} \code{scripts/robot_env.sh} in ogni terminale \\
+4 & \HOST\ $\rightarrow$ \CONT & \code{bash} \code{scripts/pc/docker_shell.sh}, poi \code{source} \code{scripts/container/robot_env.sh} in ogni terminale \\
 5 & \CONT & driver: \code{ros2} \code{launch} \code{lbr_bringup} \code{hardware.launch.py} \code{ctrl:=lbr_joint_position_command_controller} \code{model:=iiwa7} \\
 6 & \PAD & LBRServer: 10, 192.168.10.11, POSITION\_CONTROL, POSITION; T1 tasti premuti, AUT Start \\
 7 & \CONT & camera: \code{ros2} \code{launch} \code{realsense2_camera} \code{rs_launch.py} \code{camera_namespace:=/} con i profili della §\ref{sec:camera-avvio} \\
 8 & \CONT & TF della calibrazione: \code{publish_tf_command} in un terminale dedicato \\
-9 & \CONT & \code{bash} \code{scripts/check_all.sh} \code{--llm-model} \code{qwen3.5:4b} \\
+9 & \CONT & \code{bash} \code{scripts/container/check_all.sh} \code{--llm-model} \code{qwen3.5:4b} \\
 10 & \CONT & la pipeline: prima \code{--stop-after} \code{grasp}, poi \code{--simulate-deposit}, poi \code{--robot-dry-run}, infine \code{--robot-vmax} \code{0.1} in T1 \\
 \bottomrule
 \end{longtable}
@@ -1202,7 +1202,7 @@ del progetto dà sempre lo stesso risultato. Arrivano in quattro modi diversi:
 \textbf{subtree} & il codice è \textbf{copiato dentro} il nostro repository (con la sua storia schiacciata in un commit). Si ha tutto anche
 senza Internet; non va modificato, così si può aggiornare dall'originale \\
 \textbf{submodule} & il nostro repository contiene solo un \textbf{puntatore} a un commit dell'altro. Va scaricato a parte:
-\code{git} \code{submodule} \code{update} \code{--init} (o \code{scripts/graspgen_demos.sh} \code{init}) \\
+\code{git} \code{submodule} \code{update} \code{--init} (o \code{scripts/gpu/graspgen_demos.sh} \code{init}) \\
 \textbf{clone da script} & uno script scarica i repository ai commit scritti in un file (\code{ros2/workspace.repos}) \\
 \textbf{download} & file grandi (pesi, modelli) scaricati da uno script alla revisione fissata, fuori da git (\code{data/external/}) \\
 \bottomrule
@@ -1291,23 +1291,23 @@ URDF dell'iiwa 7 & \code{52f816b} di lbr-stack & download (\code{pipeline.prepar
 \begin{longtable}{@{}P{5cm}P{2.6cm}P{8.4cm}@{}}
 \toprule
 \textbf{File} & \textbf{Dove} & \textbf{Funzione} \\ \midrule\endhead
-\code{scripts/docker_shell.sh} & \HOST & immagine (\code{build}) e container \\
-\code{scripts/ros2_setup.sh} & \CONT & compila lbr-stack FRI 1.16 e il kit \\
-\code{scripts/robot_env.sh} & \CONT & ambiente ROS del robot (in ogni terminale) \\
-\code{scripts/robot_tmux.sh} & \CONT & driver + finestra del mirror + nodo mirror in tmux \\
-\code{scripts/check_connections.py} & \HOST & collegamenti fisici \\
-\code{scripts/check_*.sh} & \CONT & controlli ROS~2 \\
-\code{scripts/run_ollama.sh} & \HOST & Ollama del progetto \\
-\code{scripts/realsense_probe.py} & \CONT & diagnosi della camera: USB, fotogrammi al secondo \\
-\code{scripts/realsense_record.py}, \code{bag_export.py} & \CONT & registrazioni \code{.db3} ed esportazione \\
-\code{scripts/calibrate_camera.py} & \CONT & intrinseche con la scacchiera (alternativa) \\
-\code{scripts/calibrate_hand_eye.py} & \CONT & mano-occhio del progetto (alternativa): \code{collect}, \code{solve} \\
-\code{scripts/import_lab_calibration.py} & \CONT & calibrazione del laboratorio $\rightarrow$ file della pipeline \\
-\code{scripts/download_sam3.py} & \CONT & pesi di SAM~3 \\
-\code{scripts/prepare_robotiq_description.py} & \CONT & URDF della Robotiq dallo Xacro ufficiale \\
-\code{scripts/graspgen_demos.sh} & \GPU & ciclo di vita del server GraspGen \\
-\code{scripts/diagnose_graspgen_geometry.py}, \code{diagnose_graspgen_path.py} & \CONT & diagnosi di prese e percorso, solo CPU \\
-\code{scripts/test_clip.py}, \code{test_clip_sim.py} & \CONT & prove offline su una registrazione \\
+\code{scripts/pc/docker_shell.sh} & \HOST & immagine (\code{build}) e container \\
+\code{scripts/container/ros2_setup.sh} & \CONT & compila lbr-stack FRI 1.16 e il kit \\
+\code{scripts/container/robot_env.sh} & \CONT & ambiente ROS del robot (in ogni terminale) \\
+\code{scripts/container/robot_tmux.sh} & \CONT & driver + finestra del mirror + nodo mirror in tmux \\
+\code{scripts/pc/check_connections.py} & \HOST & collegamenti fisici \\
+\code{scripts/container/check_*.sh} & \CONT & controlli ROS~2 \\
+\code{scripts/pc/run_ollama.sh} & \HOST & Ollama del progetto \\
+\code{scripts/container/realsense_probe.py} & \CONT & diagnosi della camera: USB, fotogrammi al secondo \\
+\code{scripts/container/realsense_record.py}, \code{bag_export.py} & \CONT & registrazioni \code{.db3} ed esportazione \\
+\code{scripts/container/calibrate_camera.py} & \CONT & intrinseche con la scacchiera (alternativa) \\
+\code{scripts/container/calibrate_hand_eye.py} & \CONT & mano-occhio del progetto (alternativa): \code{collect}, \code{solve} \\
+\code{scripts/container/import_lab_calibration.py} & \CONT & calibrazione del laboratorio $\rightarrow$ file della pipeline \\
+\code{scripts/container/download_sam3.py} & \CONT & pesi di SAM~3 \\
+\code{scripts/container/prepare_robotiq_description.py} & \CONT & URDF della Robotiq dallo Xacro ufficiale \\
+\code{scripts/gpu/graspgen_demos.sh} & \GPU & ciclo di vita del server GraspGen \\
+\code{scripts/container/diagnose_graspgen_geometry.py}, \code{diagnose_graspgen_path.py} & \CONT & diagnosi di prese e percorso, solo CPU \\
+\code{scripts/container/test_clip.py}, \code{test_clip_sim.py} & \CONT & prove offline su una registrazione \\
 \bottomrule
 \end{longtable}
 
@@ -1322,7 +1322,7 @@ driver \code{Awaiting} \code{robot} \code{heartbeat} per sempre & firewall, IP s
 \code{COMMANDING_ACTIVE} ma niente \code{/lbr/joint_states}; \code{process} \code{has} \code{died} & container senza \code{--ipc} \code{host} & container \code{surgical_ros2} \\
 \code{UDP} \code{port} \code{30200} \code{is} \code{already} \code{in} \code{use} & un altro driver acceso & Ctrl-C nel suo terminale \\
 in T1 la connessione cade dopo pochi secondi & consenso o Start rilasciati & tenerli premuti; poi driver $\rightarrow$ LBRServer \\
-\code{ros2:} \code{command} \code{not} \code{found} & comando lanciato fuori dal container (terminale del PC) & \code{bash} \code{scripts/docker_shell.sh} \\
+\code{ros2:} \code{command} \code{not} \code{found} & comando lanciato fuori dal container (terminale del PC) & \code{bash} \code{scripts/pc/docker_shell.sh} \\
 profondità assente, ``2.1'' accanto alla camera & USB 2 & cavo originale, porta USB 3 \\
 \code{the} \code{rectified} \code{CameraInfo} \code{does} \code{not} \code{match} \code{the} \code{intrinsics} \code{YAML} & flusso non rettificato (distorsione di fabbrica) & punto aperto (§\ref{sec:calib-uso}) \\
 il piano scade al primo tentativo & modello freddo, timeout 12~s & \code{--llm-timeout} \code{90} \\

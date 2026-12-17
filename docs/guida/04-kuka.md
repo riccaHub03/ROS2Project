@@ -34,18 +34,18 @@ sudo nmcli con up kuka-fri
 sudo ufw allow in from 192.168.10.10 to any port 30200 proto udp     # solo se ufw e' attivo
 ```
 
-Nessun gateway. `python3 scripts/check_connections.py robot` dice il nome della scheda e scrive il comando giusto. Dettagli in
+Nessun gateway. `python3 scripts/pc/check_connections.py robot` dice il nome della scheda e scrive il comando giusto. Dettagli in
 [docs/robot-reale-fri.md](../robot-reale-fri.md).
 
 ## Avvio: sempre driver prima, LBRServer dopo
 
-1. Collegamento: `python3 scripts/check_connections.py robot` (PC) e `ping 192.168.10.10`.
-2. Driver, nel container: `source scripts/robot_env.sh` e poi
+1. Collegamento: `python3 scripts/pc/check_connections.py robot` (PC) e `ping 192.168.10.10`.
+2. Driver, nel container: `source scripts/container/robot_env.sh` e poi
    `ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7`.
    Stampa `Awaiting robot heartbeat` finché LBRServer non parte.
 3. smartPAD: Applicazioni → **LBRServer**; nei dialoghi **10** (ms), **192.168.10.11**, **POSITION_CONTROL**, **POSITION**.
    T1: tieni consenso e Start; AUT: Start una volta.
-4. Controllo: `bash scripts/check_robot.sh` oppure `ros2 topic echo --once /lbr/state` (`session_state: 4` = COMMANDING_ACTIVE).
+4. Controllo: `bash scripts/container/check_robot.sh` oppure `ros2 topic echo --once /lbr/state` (`session_state: 4` = COMMANDING_ACTIVE).
 
 **Regola d'oro.** Quando LBRServer si ferma (fine prova, errore, consenso rilasciato in T1, riavvio della smartPAD) il driver
 **non** esce: resta in uno stato vecchio e continua a pubblicare l'ultimo stato dei giunti. Prima di riavviare LBRServer:
@@ -65,13 +65,13 @@ Quindi anche i programmi che **non muovono** il robot, ma leggono la sua posa, i
 
 | Programma | Cosa fa col robot | In T1 | In AUT |
 |---|---|---|---|
-| `scripts/check_robot.sh` | legge stato e giunti | tenere consenso e Start **durante il controllo** (2 s), altrimenti FAIL "sessione FRI" | funziona; segnala un WARN "modalità AUT" |
+| `scripts/container/check_robot.sh` | legge stato e giunti | tenere consenso e Start **durante il controllo** (2 s), altrimenti FAIL "sessione FRI" | funziona; segnala un WARN "modalità AUT" |
 | `third_party/iiwa_d456_calibration` (`handeye_collect.py`, `handeye_verify.py`, procedura guidata) | **muove** il robot sulle pose pianificate e legge la TF della flangia | ok tenendo i tasti | con `--aut`: `y` + conto alla rovescia di 3 s **a ogni** movimento; la procedura guidata è pensata per una persona in AUT |
-| `scripts/calibrate_hand_eye.py collect` | legge la TF della flangia a ogni scatto | tenere i tasti **a ogni scatto**; per spostare il braccio vedi [2. Camera](02-camera-realsense.md#la-mano-occhio-e-le-modalità-del-robot) | funziona senza opzioni; il braccio si sposta con la finestra cartesiana |
+| `scripts/container/calibrate_hand_eye.py collect` | legge la TF della flangia a ogni scatto | tenere i tasti **a ogni scatto**; per spostare il braccio vedi [2. Camera](02-camera-realsense.md#la-mano-occhio-e-le-modalità-del-robot) | funziona senza opzioni; il braccio si sposta con la finestra cartesiana |
 | `run_pipeline_real.py --source ros2` (cattura con `--ee-frame` o `--handeye-yaml`) | legge la TF alla cattura | tenere i tasti durante la cattura | funziona |
 | `run_pipeline_real.py --execute-robot` / `python3 -m pipeline.real.fri_stream` | **muove** (percorso validato) | ok: scrivere `MOVE`, tenere i tasti fino a "done" | **rifiuta** senza `--robot-aut` (pipeline) / `--aut` (fri_stream); con l'opzione: `MOVE` + conto alla rovescia di 3 s |
 | `third_party/medrob_iiwa_kit/examples/move_demo.py` | **muove** (programma di prova) | ok; `--yes` salta la domanda | **rifiuta** senza `--aut`; con `--aut`: `y` + 3 s |
-| mirror (`bash scripts/robot_tmux.sh`) | **muove**: il robot segue il twin quando è armato | ok tenendo i tasti | ok: Start una volta, poi si arma con `Space` |
+| mirror (`bash scripts/container/robot_tmux.sh`) | **muove**: il robot segue il twin quando è armato | ok tenendo i tasti | ok: Start una volta, poi si arma con `Space` |
 | `ros2 run medrob_lab_demos cartesian_jog` | **muove** (jog cartesiano via FRI) | ok tenendo i tasti | chiede **conferma** prima di passare al controller cartesiano |
 | `third_party/medrob_iiwa_kit/scripts/mirror_demo_auto.py` | **muove** (demo da una persona) | pensato per T1, con due mani sulla smartPAD | non previsto |
 
@@ -79,14 +79,14 @@ Quindi anche i programmi che **non muovono** il robot, ma leggono la sua posa, i
 
 | File | Dove si lancia | Funzione | Varianti e opzioni (predefinito) |
 |---|---|---|---|
-| `scripts/check_connections.py robot` | PC (anche container) | **collegamento**: IP 192.168.10.11 e cavo, altre reti su 192.168.10.x, firewall `ufw`, `ping` del controller, porta 30200 | `--robot-ip` · `--pc-ip` |
-| `scripts/check_connections.py fri-listen` | dove dovrebbe girare il driver, **driver spento** | ascolta i pacchetti FRI del controller mentre si avvia LBRServer: dimostra che rete e firewall li lasciano passare | `--seconds` (**30**) |
-| `scripts/ros2_setup.sh` | container, una volta (10–20 min) | clona e compila lbr-stack **FRI 1.16** in `ROS2_workspace/` e il kit del laboratorio | `JOBS=2` meno compilazioni in parallelo · `SKIP_ROSDEP=1` |
-| `scripts/robot_env.sh` | container, **in ogni terminale** (`source`) | carica ROS 2 Humble, lbr-stack, kit, profilo DDS e `ROS_DOMAIN_ID=30` | `LBR_WS=…` per un altro workspace; `ROS_DOMAIN_ID` già impostato viene rispettato |
+| `scripts/pc/check_connections.py robot` | PC (anche container) | **collegamento**: IP 192.168.10.11 e cavo, altre reti su 192.168.10.x, firewall `ufw`, `ping` del controller, porta 30200 | `--robot-ip` · `--pc-ip` |
+| `scripts/pc/check_connections.py fri-listen` | dove dovrebbe girare il driver, **driver spento** | ascolta i pacchetti FRI del controller mentre si avvia LBRServer: dimostra che rete e firewall li lasciano passare | `--seconds` (**30**) |
+| `scripts/container/ros2_setup.sh` | container, una volta (10–20 min) | clona e compila lbr-stack **FRI 1.16** in `ROS2_workspace/` e il kit del laboratorio | `JOBS=2` meno compilazioni in parallelo · `SKIP_ROSDEP=1` |
+| `scripts/container/robot_env.sh` | container, **in ogni terminale** (`source`) | carica ROS 2 Humble, lbr-stack, kit, profilo DDS e `ROS_DOMAIN_ID=30` | `LBR_WS=…` per un altro workspace; `ROS_DOMAIN_ID` già impostato viene rispettato |
 | `ros2 launch lbr_bringup hardware.launch.py` | container | **driver** FRI del robot | `ctrl:=lbr_joint_position_command_controller` (comandi di posizione; `twist_controller` lo attiva la finestra cartesiana) · `model:=iiwa7` |
-| `scripts/robot_tmux.sh` | container | apre in tmux driver (R, dominio 30), finestra del mirror + twin (S, dominio 87), nodo mirror (M) | si stacca con Ctrl-b d; `tmux kill-session -t medrob` ferma tutto; log in `logs/medrob_<data>/` |
+| `scripts/container/robot_tmux.sh` | container | apre in tmux driver (R, dominio 30), finestra del mirror + twin (S, dominio 87), nodo mirror (M) | si stacca con Ctrl-b d; `tmux kill-session -t medrob` ferma tutto; log in `logs/medrob_<data>/` |
 | LBRServer | smartPAD | applicazione Java che apre la sessione FRI | **10** ms · **192.168.10.11** · **POSITION_CONTROL** · **POSITION** |
-| `scripts/check_robot.sh` | container | IP, ping, versione FRI installata, porta 30200, `/lbr/joint_states` (frequenza, distanza dai limiti), `/lbr/state` (sessione, modalità), controller di posizione attivo | `--duration` (**2 s**) · `--robot-ip` · `--pc-ip` |
+| `scripts/container/check_robot.sh` | container | IP, ping, versione FRI installata, porta 30200, `/lbr/joint_states` (frequenza, distanza dai limiti), `/lbr/state` (sessione, modalità), controller di posizione attivo | `--duration` (**2 s**) · `--robot-ip` · `--pc-ip` |
 | `examples/move_demo.py` (kit) | container | il programma di movimento più semplice del laboratorio | `--dry-run` · `--scale 0.3` (ampiezza ridotta) · `--yes` (solo T1) · `--aut` |
 | `cartesian_jog`, `mirror_view`, `sim_to_real_mirror`, `twin_program` (kit) | container | finestra cartesiana, mirror col twin, programmi JSON in `programs/` | [mirror](../../third_party/medrob_iiwa_kit/docs/mirror.md), [jog cartesiano](../../third_party/medrob_iiwa_kit/docs/cartesian_jog.md), [promemoria del kit](../../third_party/medrob_iiwa_kit/CHEATSHEET.md) |
 | `pipeline/real/fri_stream.py` | container: `python3 -m pipeline.real.fri_stream` | esegue un percorso già validato (`graspgen_sim_joint_path.npz`) | `--path FILE` · `--dry-run` · `--vmax` (**0,2 rad/s**, massimo 0,3) · `--aut` · `--wait` (**120 s** di attesa di COMMANDING_ACTIVE) · `--mock-hardware` (solo hardware finto: senza `/lbr/state` altrimenti rifiuta) |
@@ -109,10 +109,10 @@ Quindi anche i programmi che **non muovono** il robot, ma leggono la sua posa, i
 ## Verifica, un livello alla volta
 
 ```bash
-python3 scripts/check_connections.py robot          # 1. cavo, IP, firewall, ping (PC)
-python3 scripts/check_connections.py fri-listen     # 2. driver SPENTO: avvia LBRServer e guarda se arrivano i pacchetti FRI
-source scripts/robot_env.sh                          # 3. nel container: driver, poi LBRServer, poi
-bash scripts/check_robot.sh                          #    versione FRI, giunti, sessione, modalità (in T1: tasti premuti)
+python3 scripts/pc/check_connections.py robot          # 1. cavo, IP, firewall, ping (PC)
+python3 scripts/pc/check_connections.py fri-listen     # 2. driver SPENTO: avvia LBRServer e guarda se arrivano i pacchetti FRI
+source scripts/container/robot_env.sh                          # 3. nel container: driver, poi LBRServer, poi
+bash scripts/container/check_robot.sh                          #    versione FRI, giunti, sessione, modalità (in T1: tasti premuti)
 python3 third_party/medrob_iiwa_kit/examples/move_demo.py --dry-run   # 4. poi --scale 0.3 in T1
 ```
 
@@ -133,7 +133,7 @@ Cause possibili e come distinguerle:
 | i pacchetti non arrivano al driver (firewall, cavo, IP sbagliato sul PC o nel dialogo) | `check_connections.py robot` dà FAIL; `fri-listen` non vede pacchetti | sistemare rete o firewall (sezione Rete) |
 | driver spento o avviato **dopo** LBRServer | nessuna riga `Awaiting robot heartbeat` prima di avviare LBRServer | driver prima, LBRServer dopo |
 | driver rimasto nello **stato vecchio** di una sessione precedente | era già acceso da una prova prima; `fri-listen` (a driver spento) vede i pacchetti | Ctrl-C sul driver, riavviarlo, poi LBRServer |
-| versione FRI diversa | `check_robot.sh`: "driver: versione FRI" FAIL | `bash scripts/ros2_setup.sh` (porta a 1.16) |
+| versione FRI diversa | `check_robot.sh`: "driver: versione FRI" FAIL | `bash scripts/container/ros2_setup.sh` (porta a 1.16) |
 | risposte in ritardo (PC carico, macchina virtuale) | `fri-listen` vede i pacchetti, il driver li riceve, ma la qualità non arriva a GOOD | **da verificare**: chiudere i programmi pesanti (SAM 3, Ollama) durante il movimento |
 
 ### Altri sintomi
@@ -141,7 +141,7 @@ Cause possibili e come distinguerle:
 | Sintomo | Causa | Rimedio |
 |---|---|---|
 | il driver stampa `Awaiting robot heartbeat` per sempre | firewall, IP sbagliato, LBRServer non avviato | `fri-listen`, regola del firewall, IP nel dialogo = 192.168.10.11 |
-| il robot si collega (`COMMANDING_ACTIVE` nel log del driver) ma `/lbr/joint_states` non arriva; nel log `process has died` per gli spawner di `joint_state_broadcaster` e `lbr_joint_position_command_controller`; errori rossi `RTPS_TRANSPORT_SHM` | container creato **senza `--ipc host`** (il vecchio `container_ROS2_v3`): `/dev/shm` di 64 MB, il profilo DDS del kit ne vuole 16 per processo e i nodi non si parlano | usare il container del progetto: `bash scripts/docker_shell.sh` ([installazione, §6](../installazione.md#6-dal-vecchio-container-al-nuovo)). `robot_env.sh` e `check_robot.sh` ora lo segnalano (`DDS: memoria condivisa`) |
+| il robot si collega (`COMMANDING_ACTIVE` nel log del driver) ma `/lbr/joint_states` non arriva; nel log `process has died` per gli spawner di `joint_state_broadcaster` e `lbr_joint_position_command_controller`; errori rossi `RTPS_TRANSPORT_SHM` | container creato **senza `--ipc host`** (il vecchio `container_ROS2_v3`): `/dev/shm` di 64 MB, il profilo DDS del kit ne vuole 16 per processo e i nodi non si parlano | usare il container del progetto: `bash scripts/pc/docker_shell.sh` ([installazione, §6](../installazione.md#6-dal-vecchio-container-al-nuovo)). `robot_env.sh` e `check_robot.sh` ora lo segnalano (`DDS: memoria condivisa`) |
 | `check_connections.py robot`: "cavo: carrier 0" | cavo sfilato dal PC o dalla X66, controller spento | cavo **direttamente** nella porta Ethernet del PC; controller acceso |
 | con un adattatore USB-Ethernet nuovo l'IP non c'è | la connessione `kuka-fri` è legata alla scheda vecchia | rifare `nmcli con add … ifname <scheda nuova>` |
 | in T1 la connessione cade dopo pochi secondi | consenso o Start rilasciati (T1 è "uomo presente") | tenerli premuti per tutta la sessione, poi riavviare driver → LBRServer |

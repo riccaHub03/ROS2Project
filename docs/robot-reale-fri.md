@@ -26,7 +26,7 @@ controller KUKA (applicazione LBRServer sulla smartPAD) --> robot
 |---|---|
 | Il kit del laboratorio (subtree, upstream `jackysqing-max/medrob-iiwa-kit` @ `196769a`) | `third_party/medrob_iiwa_kit/` |
 | lbr-stack con **FRI 1.16** (unico workspace) | `ros2/workspace.repos` → `ROS2_workspace/` |
-| Build e ambiente nel container | `scripts/ros2_setup.sh`, `scripts/robot_env.sh`, `scripts/robot_tmux.sh` |
+| Build e ambiente nel container | `scripts/container/ros2_setup.sh`, `scripts/container/robot_env.sh`, `scripts/container/robot_tmux.sh` |
 | Controlli prima della sessione | `pipeline/real/checks.py`, `scripts/check_{robot,camera,calibration,services,all}.sh` |
 | Dipendenze del Docker | `docker/Dockerfile` |
 | **Stadio `robot`**: manda alla pipeline il percorso validato in PyBullet | `pipeline/real/fri_stream.py`, flag `--execute-robot` in `run_pipeline_real.py` |
@@ -39,9 +39,9 @@ https://github.com/jackysqing-max/medrob-iiwa-kit.git main --squash`). Tutto que
 
 | Problema | Risoluzione |
 |---|---|
-| **FRI 1.15 contro 1.16.** Il vecchio `ROS2_workspace` aveva `fri` al ramo 1.15 (e `llm_ros`, `sam3_ros`, non usati dalla pipeline); il controller del laboratorio parla 1.16 e le due versioni non sono compatibili | **Rimossa la 1.15**: `ros2/workspace.repos` ora fissa `fri` al ramo 1.16 (`1995140`), `lbr_fri_idl` e `lbr_fri_ros2_stack` `humble-v2.2.3`; `scripts/ros2_setup.sh` porta `ROS2_workspace` a 1.16 (anche se era gia' compilato con la 1.15) e imposta `minor_version: 16`. `python3 -m pipeline.real.checks robot` controlla la versione installata |
+| **FRI 1.15 contro 1.16.** Il vecchio `ROS2_workspace` aveva `fri` al ramo 1.15 (e `llm_ros`, `sam3_ros`, non usati dalla pipeline); il controller del laboratorio parla 1.16 e le due versioni non sono compatibili | **Rimossa la 1.15**: `ros2/workspace.repos` ora fissa `fri` al ramo 1.16 (`1995140`), `lbr_fri_idl` e `lbr_fri_ros2_stack` `humble-v2.2.3`; `scripts/container/ros2_setup.sh` porta `ROS2_workspace` a 1.16 (anche se era gia' compilato con la 1.15) e imposta `minor_version: 16`. `python3 -m pipeline.real.checks robot` controlla la versione installata |
 | **Twin PyBullet duplicato.** Il kit porta `lbr_pybullet_ros`, versione più recente della `robot-visual-simulation-platform` usata dalla vecchia simulazione | Resta solo quella del kit, per il mirror, compilata nella sua cartella; la simulazione grafica del progetto è stata rimossa |
-| Il container non ha `ip`, `ss`, `ping`, `lsusb`, `tmux` né `gnome-terminal` (gli script del kit li usano) | Aggiunti al Dockerfile (`iproute2`, `iputils-ping`, `usbutils`, `tmux`). Le tre finestre del kit si aprono in tmux con `scripts/robot_tmux.sh` |
+| Il container non ha `ip`, `ss`, `ping`, `lsusb`, `tmux` né `gnome-terminal` (gli script del kit li usano) | Aggiunti al Dockerfile (`iproute2`, `iputils-ping`, `usbutils`, `tmux`). Le tre finestre del kit si aprono in tmux con `scripts/container/robot_tmux.sh` |
 | `rosdep install` ha aggiunto pacchetti non presenti nell'immagine | `ros-humble-joint-state-publisher`, `-gui`, `ros-humble-moveit-servo` aggiunti al Dockerfile |
 | `vcs import` fallisce in un git worktree dentro il container (il `.git` punta a un percorso dell'host) | `ros2_setup.sh` clona con `git` da `/` (stesse revisioni di `workspace.repos`) |
 | `nmcli` (NetworkManager) negli script di rete del kit | non c'è nel container: la rete si configura sul PC (sezione 4) |
@@ -63,15 +63,15 @@ sudo ufw allow in from 192.168.10.10 to any port 30200 proto udp     # solo se i
 ```
 
 Nessun gateway (Internet resta sul Wi-Fi). Lo stesso lo fa `bash third_party/medrob_iiwa_kit/scripts/setup_network.sh`. Se ci sono
-altre reti su 192.168.10.x, scollegale. `python3 scripts/check_connections.py robot` controlla IP, cavo, firewall e ping.
+altre reti su 192.168.10.x, scollegale. `python3 scripts/pc/check_connections.py robot` controlla IP, cavo, firewall e ping.
 
 ## 5. Installare e provare senza robot
 
-Dentro il container (`bash scripts/docker_shell.sh`, dalla cartella del progetto, **non** dal worktree se vuoi i percorsi finali):
+Dentro il container (`bash scripts/pc/docker_shell.sh`, dalla cartella del progetto, **non** dal worktree se vuoi i percorsi finali):
 
 ```bash
-bash scripts/ros2_setup.sh          # 10-20 minuti; clona lbr-stack FRI 1.16, installa le dipendenze, compila, compila il kit e il twin
-source scripts/robot_env.sh        # in OGNI terminale per il robot
+bash scripts/container/ros2_setup.sh          # 10-20 minuti; clona lbr-stack FRI 1.16, installa le dipendenze, compila, compila il kit e il twin
+source scripts/container/robot_env.sh        # in OGNI terminale per il robot
 ```
 
 Provato qui (container `container_ROS2_v3`, Ubuntu 22.04 + Humble): la compilazione termina con `EXIT=0` in circa 15 minuti, e con
@@ -86,9 +86,9 @@ I test offline completi del kit sono `bash third_party/medrob_iiwa_kit/scripts/t
 ## 6. Avviare il robot (sempre: driver prima, LBRServer dopo)
 
 1. Rete pronta e `ping 192.168.10.10` che risponde (sezione 4).
-2. `bash scripts/robot_tmux.sh` apre driver (dominio 30), finestra del mirror con il twin (dominio 87) e nodo mirror. Per il solo driver:
+2. `bash scripts/container/robot_tmux.sh` apre driver (dominio 30), finestra del mirror con il twin (dominio 87) e nodo mirror. Per il solo driver:
    ```bash
-   source scripts/robot_env.sh
+   source scripts/container/robot_env.sh
    ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7
    ```
    Stampa `Awaiting robot heartbeat` una volta al secondo finché LBRServer non parte.
@@ -134,7 +134,7 @@ Riprende le regole del `move_demo.py` del laboratorio e aggiunge quelle della pi
 ### Come si usa
 
 ```bash
-source scripts/robot_env.sh
+source scripts/container/robot_env.sh
 # 1. a secco: mostra il piano e i controlli, non usa ROS, non invia nulla
 python3 -m pipeline.real.fri_stream --path data/outputs/<run>/simulation/graspgen_sim_joint_path.npz --dry-run
 # 2. dentro la catena (richiede --simulate-deposit), prima solo il piano:
@@ -180,8 +180,8 @@ Per questo lo stadio `robot` invia direttamente il percorso che la pipeline ha g
 ## 9. Controlli prima di ogni sessione
 
 ```bash
-source scripts/robot_env.sh
-bash scripts/check_all.sh               # oppure check_services / check_calibration / check_robot / check_camera
+source scripts/container/robot_env.sh
+bash scripts/container/check_all.sh               # oppure check_services / check_calibration / check_robot / check_camera
 ```
 
 | Controllo | Cosa verifica |
@@ -195,7 +195,7 @@ Ogni riga è OK / WARN / FAIL con il rimedio; il report va in `data/outputs/chec
 
 ## 10. Prima prova consigliata, un gradino alla volta
 
-1. `ping 192.168.10.10` risponde (sezione 4). 2. `source scripts/robot_env.sh`, driver acceso, LBRServer in **T1**, `/lbr/state` a 4.
+1. `ping 192.168.10.10` risponde (sezione 4). 2. `source scripts/container/robot_env.sh`, driver acceso, LBRServer in **T1**, `/lbr/state` a 4.
 3. `python3 third_party/medrob_iiwa_kit/examples/move_demo.py --dry-run`, poi con `--scale 0.3` tenendo consenso e Start (è il programma del
 laboratorio, il più semplice). 4. `fri_stream --dry-run` su un percorso reale. 5. `fri_stream --robot-vmax 0.1` sul percorso, in T1, mano
 sul consenso, persona accanto, pinza scarica. 6. Solo dopo: tutta la catena con `--execute-robot`.

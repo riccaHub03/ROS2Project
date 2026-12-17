@@ -21,7 +21,7 @@ questa intersezione alla posa finale.
 
 ## Diagnostica preparata, da eseguire con autorizzazione
 
-`scripts/diagnose_graspgen_geometry.py` legge solo la cattura e le pose già
+`scripts/container/diagnose_graspgen_geometry.py` legge solo la cattura e le pose già
 salvate. Crea una cella CPU DIRECT per distanze e IK, senza `stepSimulation`,
 senza avviare la GUI, senza server, inferenza o comandi al robot della scena.
 Scrive un nuovo JSON e rifiuta di sovrascrivere un report esistente.
@@ -49,7 +49,7 @@ L'IK da HOME risulta convergente: errore 0,0633 mm e margine articolare 0,1812 r
 Non sono stati verificati da questo risultato percorso, tracking o trasporto.
 
 La selezione di produzione usa ora la stessa funzione di raffinamento CAD.
-`scripts/diagnose_graspgen_path.py` consente all'utente di controllare l'intera
+`scripts/container/diagnose_graspgen_path.py` consente all'utente di controllare l'intera
 traiettoria da HOME con lo stesso pianificatore, su cattura e candidati salvati.
 Non chiama `tick`, non avanza la fisica, non rigenera la nuvola e non invia
 richieste di inferenza. Gli input vengono copiati in una nuova cartella: i dati

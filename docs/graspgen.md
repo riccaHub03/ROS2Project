@@ -40,8 +40,8 @@ cd <RADICE_PROGETTO>
 python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements-core.txt -r requirements-graspgen-client.txt
 .venv/bin/python -m pipeline.robot_assets
-bash scripts/graspgen_demos.sh init
-bash scripts/graspgen_demos.sh check
+bash scripts/gpu/graspgen_demos.sh init
+bash scripts/gpu/graspgen_demos.sh check
 export MPLCONFIGDIR="$PWD/.cache/matplotlib"
 .venv/bin/python -m unittest discover -s tests -v
 ```
@@ -63,8 +63,8 @@ python3.11 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install -r requirements-core.txt -r requirements-graspgen-client.txt
 .venv/bin/python -m pipeline.robot_assets
-bash scripts/graspgen_demos.sh init
-bash scripts/graspgen_demos.sh check
+bash scripts/gpu/graspgen_demos.sh init
+bash scripts/gpu/graspgen_demos.sh check
 ```
 
 Questo basta per client, test e pipeline con `--offline --vision ground-truth`.
@@ -132,11 +132,11 @@ Installare sul PC Linux x86_64 driver NVIDIA, Docker Engine,
 NVIDIA Container Toolkit e git-lfs, poi:
 
 ```bash
-bash scripts/graspgen_demos.sh check-gpu
-bash scripts/graspgen_demos.sh models
-bash scripts/graspgen_demos.sh check-models
-bash scripts/graspgen_demos.sh build
-bash scripts/graspgen_demos.sh smoke-gpu
+bash scripts/gpu/graspgen_demos.sh check-gpu
+bash scripts/gpu/graspgen_demos.sh models
+bash scripts/gpu/graspgen_demos.sh check-models
+bash scripts/gpu/graspgen_demos.sh build
+bash scripts/gpu/graspgen_demos.sh smoke-gpu
 ```
 
 `check-gpu` verifica driver, architettura, daemon Docker e passthrough con
@@ -190,11 +190,11 @@ modificare o installare la `.venv` ROS2Project nel container.
 ### 1. Demo ufficiale sui dati degli autori
 
 ```bash
-bash scripts/graspgen_demos.sh demo-pc
+bash scripts/gpu/graspgen_demos.sh demo-pc
 # Oppure batch senza Viser:
-bash scripts/graspgen_demos.sh demo-pc --no-visualization
+bash scripts/gpu/graspgen_demos.sh demo-pc --no-visualization
 # Controllo aggiuntivo su box.obj:
-bash scripts/graspgen_demos.sh demo-mesh --no-visualization
+bash scripts/gpu/graspgen_demos.sh demo-mesh --no-visualization
 ```
 
 La demo PC visuale apre Viser su `http://127.0.0.1:8080` e richiede Invio per
@@ -211,7 +211,7 @@ ogni numero del paper.
 In un terminale lasciare il server in esecuzione:
 
 ```bash
-bash scripts/graspgen_demos.sh server
+bash scripts/gpu/graspgen_demos.sh server
 ```
 
 Il wrapper verifica commit, integrità del submodule, nomi delle pinze nei tre

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Model code stays in the pinned submodule. Heavy actions run ONLY on Linux/NVIDIA.
 set -euo pipefail
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 CODE="$ROOT/third_party/GraspGen"
 MODELS="${GRASPGEN_MODELS:-$ROOT/data/external/GraspGenModels}"
 PYTHON="${PIPELINE_PYTHON:-$ROOT/.venv/bin/python}"
@@ -13,7 +13,7 @@ cd "$ROOT"
 
 usage() {
     cat <<'USAGE'
-Usage: bash scripts/graspgen_demos.sh COMMAND [extra official demo arguments]
+Usage: bash scripts/gpu/graspgen_demos.sh COMMAND [extra official demo arguments]
   init            initialize the pinned submodule (no update --remote)
   check           Mac-safe source / path preflight
   check-gpu       Linux driver, Docker, git-lfs and NVIDIA passthrough test

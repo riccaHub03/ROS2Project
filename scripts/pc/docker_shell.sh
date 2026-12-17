@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Costruisce l'immagine del progetto e apre (o crea) il suo container. Scelte e procedura: docs/installazione.md
 #
-#   bash scripts/docker_shell.sh build     # costruisce l'immagine da docker/Dockerfile con il tuo UID/GID
-#   bash scripts/docker_shell.sh           # entra nel container (lo crea o lo avvia se serve)
+#   bash scripts/pc/docker_shell.sh build     # costruisce l'immagine da docker/Dockerfile con il tuo UID/GID
+#   bash scripts/pc/docker_shell.sh           # entra nel container (lo crea o lo avvia se serve)
 #
 # Per un PC con Ubuntu: il container vede la camera USB e apre le finestre sullo schermo (X11) del PC.
 # Variabili: IMAGE_NAME (surgical-robotics), CONTAINER_NAME (surgical_ros2).
@@ -10,7 +10,7 @@
 # script (il progetto e' montato da fuori, nel container non si perde nulla di proprio).
 set -euo pipefail
 
-PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 IMAGE_NAME="${IMAGE_NAME:-surgical-robotics}"
 CONTAINER_NAME="${CONTAINER_NAME:-surgical_ros2}"
 
@@ -20,13 +20,13 @@ if [[ "${1:-}" == "build" ]]; then
 fi
 
 if ! docker image inspect "$IMAGE_NAME" >/dev/null 2>&1; then
-    echo "Immagine '$IMAGE_NAME' non trovata. Costruiscila con: bash scripts/docker_shell.sh build" >&2
+    echo "Immagine '$IMAGE_NAME' non trovata. Costruiscila con: bash scripts/pc/docker_shell.sh build" >&2
     exit 1
 fi
 image_user="$(docker image inspect "$IMAGE_NAME" --format '{{.Config.User}}')"
 if [[ -n "$image_user" && "${image_user%%:*}" != "$(id -u)" ]]; then
     echo "ATTENZIONE: l'immagine e' costruita per l'UID ${image_user%%:*}, tu sei $(id -u): i file creati nel progetto non saranno tuoi." >&2
-    echo "            Ricostruiscila con: bash scripts/docker_shell.sh build" >&2
+    echo "            Ricostruiscila con: bash scripts/pc/docker_shell.sh build" >&2
 fi
 
 if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then

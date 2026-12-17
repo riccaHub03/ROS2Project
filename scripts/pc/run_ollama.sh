@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Foreground project-local Ollama service. Keep this terminal open during a full run.
 set -euo pipefail
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 BINARY="$ROOT/.local/ollama/bin/ollama"
 if [[ ! -x "$BINARY" ]]; then
   echo "Project-local Ollama is missing: complete the local service installation first." >&2

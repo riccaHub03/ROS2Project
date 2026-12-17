@@ -3,11 +3,11 @@
 # Immagine del progetto: ROS 2 Humble + pipeline reale (SAM 3 su CPU, PyBullet, client GraspGen) + strumenti per KUKA e RealSense.
 # Scelte, versioni e procedura completa: docs/installazione.md
 #
-#   bash scripts/docker_shell.sh build          # consigliato: passa il tuo UID/GID all'immagine
+#   bash scripts/pc/docker_shell.sh build          # consigliato: passa il tuo UID/GID all'immagine
 #   docker build -f docker/Dockerfile -t surgical-robotics --build-arg USER_UID="$(id -u)" --build-arg USER_GID="$(id -g)" .
 #
-# Il codice NON e' nell'immagine: il progetto si monta in /workspace (scripts/docker_shell.sh). Il workspace ROS 2 del robot
-# (lbr-stack FRI 1.16) si compila dopo, nel container, con scripts/ros2_setup.sh: dipende dal kit del laboratorio in third_party/.
+# Il codice NON e' nell'immagine: il progetto si monta in /workspace (scripts/pc/docker_shell.sh). Il workspace ROS 2 del robot
+# (lbr-stack FRI 1.16) si compila dopo, nel container, con scripts/container/ros2_setup.sh: dipende dal kit del laboratorio in third_party/.
 # ==============================================================================================================================
 
 # --- 0. Base ------------------------------------------------------------------------------------------------------------------
@@ -83,7 +83,7 @@ RUN if ! getent group "${USER_GID}" >/dev/null; then groupadd --gid "${USER_GID}
 # --- 4. Ambiente di ogni terminale --------------------------------------------------------------------------------------------------
 # L'entrypoint vale solo per il processo principale: i terminali aperti con `docker exec` leggono /etc/bash.bashrc. Qui si caricano ROS 2,
 # il workspace del robot se gia' compilato e la libreria `pipeline` del progetto. I terminali del robot caricano in piu'
-# scripts/robot_env.sh (lbr-stack, kit, dominio ROS 30).
+# scripts/container/robot_env.sh (lbr-stack, kit, dominio ROS 30).
 # HF_HOME nel progetto: i pesi scaricati da Hugging Face sopravvivono quando il container viene ricreato.
 ENV HF_HOME=/workspace/.cache/huggingface
 RUN { echo ''; \

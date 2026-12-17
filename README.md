@@ -26,9 +26,9 @@ stati rimossi. PyBullet resta perché è dove si verifica il percorso (IK, colli
 | KUKA LBR iiwa 7 R800, controller con **FRI 1.16** | laboratorio | Ethernet (porta X66) → PC `192.168.10.11/24`, controller `192.168.10.10`, FRI su UDP 30200 ([docs/robot-reale-fri.md](docs/robot-reale-fri.md)) |
 | Camera Intel RealSense D456 | sopra il tavolo | USB 3 al PC; la legge `realsense2_camera` nel container ([guida, camera](docs/guida/02-camera-realsense.md)) |
 | Pinza Robotiq 2F-140 | flangia | **non comandata**: la pipeline si ferma e chiede all'operatore di aprirla/chiuderla |
-| Ollama con Qwen 3.5 (4B o 9B) | il PC, `bash scripts/run_ollama.sh` | HTTP `127.0.0.1:11434` |
+| Ollama con Qwen 3.5 (4B o 9B) | il PC, `bash scripts/pc/run_ollama.sh` | HTTP `127.0.0.1:11434` |
 | Server GraspGen | PC del collaboratore con CUDA | ZMQ `127.0.0.1:5556` via tunnel SSH ([docs/graspgen.md](docs/graspgen.md)) |
-| SAM 3 | nel container (CPU) | pesi Hugging Face in cache (`scripts/download_sam3.py`) |
+| SAM 3 | nel container (CPU) | pesi Hugging Face in cache (`scripts/container/download_sam3.py`) |
 
 ## 2. Installazione (una volta)
 
@@ -37,17 +37,17 @@ Passi completi, versioni e motivazione delle scelte (Docker, Humble, venv, colco
 
 ```bash
 git clone --recurse-submodules -b pc-linux https://github.com/riccaHub03/ROS2Project.git && cd ROS2Project
-bash scripts/docker_shell.sh build            # immagine ROS 2 Humble + dipendenze, con il tuo UID (circa 8 GB)
-bash scripts/docker_shell.sh                  # entra nel container (progetto in /workspace, rete, camera e schermo del PC)
+bash scripts/pc/docker_shell.sh build            # immagine ROS 2 Humble + dipendenze, con il tuo UID (circa 8 GB)
+bash scripts/pc/docker_shell.sh                  # entra nel container (progetto in /workspace, rete, camera e schermo del PC)
 # dentro il container:
-bash scripts/ros2_setup.sh                    # lbr-stack FRI 1.16 in ROS2_workspace + kit medrob_iiwa_kit (10-20 min)
+bash scripts/container/ros2_setup.sh                    # lbr-stack FRI 1.16 in ROS2_workspace + kit medrob_iiwa_kit (10-20 min)
 env -u PYTHONPATH python3 -m pipeline.prepare_assets   # URDF iiwa 7 e Robotiq 2F-140 (xacro fissato, non quello di ROS)
-python3 scripts/download_sam3.py              # pesi SAM 3 (serve l'accesso Hugging Face)
+python3 scripts/container/download_sam3.py              # pesi SAM 3 (serve l'accesso Hugging Face)
 ```
 
 Chi viene dal vecchio container (`container_ROS2_v3`): [passaggio al nuovo](docs/installazione.md#6-dal-vecchio-container-al-nuovo).
 
-In ogni terminale della pipeline reale: `source scripts/robot_env.sh` (ROS 2 + lbr-stack 1.16 + kit + dominio ROS 30: driver, camera e
+In ogni terminale della pipeline reale: `source scripts/container/robot_env.sh` (ROS 2 + lbr-stack 1.16 + kit + dominio ROS 30: driver, camera e
 pipeline devono stare nello stesso dominio).
 
 ## 3. Controlli prima di ogni sessione ("ping" dell'attrezzatura)
@@ -55,17 +55,17 @@ pipeline devono stare nello stesso dominio).
 Prima i **collegamenti fisici**, senza ROS, sul PC: cavi, USB della camera, IP e cavo del robot, firewall, ping. Con `fri-listen` (driver spento) si vede se i pacchetti FRI del controller arrivano davvero al PC.
 
 ```bash
-python3 scripts/check_connections.py            # oppure: camera [--probe] | robot | fri-listen
+python3 scripts/pc/check_connections.py            # oppure: camera [--probe] | robot | fri-listen
 ```
 
 Poi, nel container:
 
 ```bash
-bash scripts/check_services.sh       # Ollama + modello, SAM 3, server GraspGen, URDF, workspace con FRI 1.16
-bash scripts/check_calibration.sh    # YAML di calibrazione presenti, completi, di buona qualità e coerenti
-bash scripts/check_robot.sh          # IP, ping del controller, driver, joint states, sessione FRI, modalità T1/AUT
-bash scripts/check_camera.sh         # RealSense su USB, topic, un fotogramma RGB-D, coerenza con la calibrazione
-bash scripts/check_all.sh            # tutti, nell'ordine
+bash scripts/container/check_services.sh       # Ollama + modello, SAM 3, server GraspGen, URDF, workspace con FRI 1.16
+bash scripts/container/check_calibration.sh    # YAML di calibrazione presenti, completi, di buona qualità e coerenti
+bash scripts/container/check_robot.sh          # IP, ping del controller, driver, joint states, sessione FRI, modalità T1/AUT
+bash scripts/container/check_camera.sh         # RealSense su USB, topic, un fotogramma RGB-D, coerenza con la calibrazione
+bash scripts/container/check_all.sh            # tutti, nell'ordine
 ```
 
 Ognuno stampa OK / WARN / FAIL con il comando per rimediare, scrive `data/outputs/checks_<gruppo>.json` ed esce con 1 se c'è un FAIL
@@ -73,17 +73,17 @@ Ognuno stampa OK / WARN / FAIL con il comando per rimediare, scrive `data/output
 
 ## 4. Una sessione, nell'ordine
 
-1. **Robot**: rete pronta, `bash scripts/robot_tmux.sh` (driver + finestra del mirror) oppure solo il driver
+1. **Robot**: rete pronta, `bash scripts/container/robot_tmux.sh` (driver + finestra del mirror) oppure solo il driver
    `ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7`; sulla smartPAD `LBRServer`
-   (10 ms, `192.168.10.11`, `POSITION_CONTROL`, `POSITION`), in **T1** con consenso e Start premuti. `bash scripts/check_robot.sh`.
+   (10 ms, `192.168.10.11`, `POSITION_CONTROL`, `POSITION`), in **T1** con consenso e Start premuti. `bash scripts/container/check_robot.sh`.
    Prova di movimento minima del laboratorio: `python3 third_party/medrob_iiwa_kit/examples/move_demo.py --dry-run`, poi `--scale 0.3`.
 2. **Camera**: `ros2 launch realsense2_camera rs_launch.py camera_namespace:=/ align_depth.enable:=true rgb_camera.color_profile:=1280x720x15 depth_module.depth_profile:=848x480x15`.
-   `bash scripts/check_camera.sh`.
+   `bash scripts/container/check_camera.sh`.
 3. **Calibrazione**: si usa quella del laboratorio (toolkit in `third_party/iiwa_d456_calibration`, procedura ufficiale). Quella
    in uso è del 3/12/2026 e vale finché la camera non viene spostata:
    ```bash
-   python3 scripts/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json   # -> data/calibration/*.yaml
-   bash scripts/check_calibration.sh
+   python3 scripts/container/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json   # -> data/calibration/*.yaml
+   bash scripts/container/check_calibration.sh
    ```
    Il convertitore stampa il comando della TF base→camera da lasciare acceso. Per ricalibrare (camera spostata): gli script del
    toolkit (scacchiera 5×7 da **21,45 mm** sulla flangia; anche la procedura guidata
@@ -148,7 +148,9 @@ pipeline/sim/                  IK, collisioni e validazione del percorso in PyBu
 pipeline/graspgen/             client e server GraspGen
 pipeline/common/               report, geometria, visione (SAM 3)
 config/                        scena (surgical_environment.yaml), robot.yaml, graspgen*.yaml, regole del refine
-scripts/                       setup ROS 2, ambiente robot, controlli check_*.sh, calibrazione, RealSense, Ollama, GraspGen
+scripts/pc/                    sul PC, fuori dal container: container (docker_shell.sh), collegamenti, Ollama
+scripts/container/             nel container: setup ROS 2, ambiente robot, controlli check_*.sh, camera, calibrazione, prove
+scripts/gpu/                   sul PC con la GPU: server GraspGen
 ros2/workspace.repos           lbr-stack FRI 1.16 (unico workspace ROS 2)
 third_party/medrob_iiwa_kit/   kit del laboratorio (driver, mirror, move_demo) — subtree, non modificato
 third_party/iiwa_d456_calibration/  calibrazione camera/mano-occhio del laboratorio — subtree, non modificato
