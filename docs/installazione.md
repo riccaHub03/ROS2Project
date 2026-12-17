@@ -5,7 +5,7 @@ l'installazione: [guida del laboratorio](guida/README.md).
 
 ## 1. Il quadro: quattro ambienti, ognuno con un motivo
 
-Questo branch (`pc-linux`) è per un **PC con Ubuntu**: camera, rete del robot, Ollama e container sullo stesso PC.
+Questo branch (`linux-native`) è per un **PC con Ubuntu**: camera, rete del robot, Ollama e container sullo stesso PC.
 
 | Ambiente | Dove | Contiene | Definito da |
 |---|---|---|---|

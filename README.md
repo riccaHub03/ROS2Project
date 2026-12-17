@@ -10,7 +10,7 @@ nuvola ──GraspGen (PC con CUDA)──> prese ──PyBullet (IK, limiti, col
 percorso ──MOVE da terminale──> lbr-stack FRI 1.16 ──> KUKA iiwa 7
 ```
 
-> **Branch `pc-linux`: un PC con Ubuntu 22.04.** Camera, rete del robot, Ollama e container stanno tutti sullo stesso PC.
+> **Branch `linux-native`: un PC con Ubuntu 22.04.** Camera, rete del robot, Ollama e container stanno tutti sullo stesso PC.
 > Per un portatile Windows con WSL c'è il branch `windows-wsl`.
 
 Il repository contiene **solo la pipeline reale**: la vecchia simulazione grafica, il sistema ROS 2 simulato e il controllo manuale sono
@@ -36,7 +36,7 @@ Passi completi, versioni e motivazione delle scelte (Docker, Humble, venv, colco
 **[docs/installazione.md](docs/installazione.md)**.
 
 ```bash
-git clone --recurse-submodules -b pc-linux https://github.com/riccaHub03/ROS2Project.git && cd ROS2Project
+git clone --recurse-submodules -b linux-native https://github.com/riccaHub03/ROS2Project.git && cd ROS2Project
 bash scripts/pc/docker_shell.sh build            # immagine ROS 2 Humble + dipendenze, con il tuo UID (circa 8 GB)
 bash scripts/pc/docker_shell.sh                  # entra nel container (progetto in /workspace, rete, camera e schermo del PC)
 # dentro il container:

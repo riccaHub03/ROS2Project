@@ -30,7 +30,7 @@ Approfondimenti tecnici: [robot reale e FRI](../robot-reale-fri.md) ·
 
 | Sigla | Dove | Come ci si arriva |
 |---|---|---|
-| **PC** | il PC con Ubuntu, fuori dal container (questo branch, `pc-linux`; per Windows + WSL c'è il branch `windows-wsl`) | terminale normale |
+| **PC** | il PC con Ubuntu, fuori dal container (questo branch, `linux-native`; per Windows + WSL c'è il branch `windows-wsl`) | terminale normale |
 | **container** | il container ROS 2 del progetto (`/workspace`) | `bash scripts/pc/docker_shell.sh`; per il robot e la camera **in ogni terminale** `source scripts/container/robot_env.sh` |
 | **PC GPU** | il PC con la scheda NVIDIA che ospita GraspGen | SSH |
 | **smartPAD** | il pannello del KUKA | — |

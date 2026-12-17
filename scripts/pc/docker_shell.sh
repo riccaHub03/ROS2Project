@@ -47,7 +47,7 @@ run_args=(
     -v "$PROJECT_DIR":/workspace         # il codice resta sull'host; il container si puo' ricreare senza perdere nulla
 )
 if [[ -d /mnt/wslg ]]; then
-    echo "Questo e' il branch pc-linux (PC con Ubuntu). Su Windows + WSL usa il branch windows-wsl." >&2
+    echo "Questo e' il branch linux-native (PC con Ubuntu). Su Windows + WSL usa il branch windows-wsl." >&2
     exit 1
 fi
 run_args+=(
