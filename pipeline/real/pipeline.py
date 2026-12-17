@@ -82,6 +82,8 @@ def build_parser() -> argparse.ArgumentParser:
     robot.add_argument("--robot-vmax", type=float, default=fri_stream.VMAX_DEFAULT,
                        help="max joint speed [rad/s], at most %s (default %%(default)s)" % fri_stream.VMAX_CEILING)
     robot.add_argument("--robot-aut", action="store_true", help="allow motion in AUT (no enabling switch): typed OK + 3 s countdown")
+    robot.add_argument("--robot-mock-hardware", action="store_true",
+                       help="lbr-stack mock.launch.py (no /lbr/state): run without FRI session/mode checks")
     parser.add_argument("--from-stage", choices=STAGES, default=None)
     parser.add_argument("--stop-after", choices=STAGES, default=None)
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -150,7 +152,7 @@ def build_steps(args: argparse.Namespace) -> List[Step]:
     if args.execute_robot:
         steps.append(Step("robot", lambda: fri_stream.run(
             path=str(simulated_joint_path(out)), vmax=args.robot_vmax, dry_run=args.robot_dry_run, aut=args.robot_aut,
-            out_dir=str(out))))
+            mock_hardware=args.robot_mock_hardware, out_dir=str(out))))
     if args.evidence_video:
         from pipeline.real import evidence_video
         steps.append(Step("video", lambda: evidence_video.run(out_dir=str(out))))

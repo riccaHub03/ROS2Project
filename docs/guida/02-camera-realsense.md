@@ -23,7 +23,7 @@ Le immagini sono messaggi grandi: `robot_env.sh` carica il profilo Fast DDS del 
 | PC | Chi legge la camera | Perché |
 |---|---|---|
 | Portatile **Windows + WSL** | il **Python di Windows** (venv o conda con `pyrealsense2`), poi il ponte verso il container | RealSense non supporta WSL2: passata alla WSL con `usbipd`, la camera veniva vista ma **non mandava fotogrammi**. Su Windows i driver sono nativi |
-| PC **Ubuntu** del laboratorio | il driver ROS 2 `realsense2_camera` (`ros2 launch realsense2_camera rs_launch.py align_depth.enable:=true`) | Linux è supportato direttamente; il container deve vedere la USB |
+| PC **Ubuntu** del laboratorio | il driver ROS 2 `realsense2_camera` (`ros2 launch realsense2_camera rs_launch.py camera_namespace:=/ align_depth.enable:=true`: senza `camera_namespace:=/` i topic finiscono sotto `/camera/camera/` e la pipeline non li trova) | Linux è supportato direttamente; il container deve vedere la USB |
 
 In entrambi i casi i topic sono gli stessi e la pipeline non cambia. **La camera la usa un solo programma alla volta**: ponte,
 RealSense Viewer, `realsense2_camera` e `usbipd attach` si escludono a vicenda.

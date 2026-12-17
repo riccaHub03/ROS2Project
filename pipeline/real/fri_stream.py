@@ -147,6 +147,8 @@ def guard(now: float, *, q_meas: Optional[np.ndarray], q_time: float, session: O
     """Reason to STOP sending (None = fine). The same conditions as move_demo.py, in one testable function."""
     if q_meas is None or now - q_time > stale_s:
         return "joint states stopped (driver stopped, or FRI left COMMANDING_ACTIVE)"
+    if start_mode is not None and not state_fresh:          # started with FRI state: losing it means session and mode are unchecked
+        return "/lbr/state stopped: FRI session and operating mode can no longer be checked"
     if state_fresh and session != COMMANDING_ACTIVE:
         return (f"FRI session {SESSION.get(session, session)}: enabling switch or Start released (T1), STOP key or emergency stop (AUT)?")
     if start_mode is not None and state_fresh and mode != start_mode:
@@ -217,11 +219,14 @@ class Robot:
         return False
 
     def has_fri_state(self) -> bool:
-        return self.session is not None and time.monotonic() - self.state_time < 1.0
+        return self.session is not None and time.monotonic() - self.state_time < STALE_S
 
     def stream(self, segment: Segment) -> Optional[str]:
         """Send the segment at ``rate_hz``; returns None when finished, or the reason it stopped (nothing more is sent after a stop)."""
         period = 1.0 / self.rate_hz
+        # After a long wait at the terminal (MOVE, gripper) the callbacks are behind: read fresh joints (and state) before the first command.
+        since = time.monotonic()
+        self.spin_until(lambda: self.q_time > since and (self.start_mode is None or self.state_time > since), 1.0)
         t0 = time.monotonic()
         for k, q_cmd in enumerate(segment.q):
             target = t0 + k * period
@@ -245,8 +250,8 @@ class Robot:
 
 # ------------------------------------------------------------------------------------------------ stage
 def run(*, path: str, vmax: float = VMAX_DEFAULT, dry_run: bool = False, aut: bool = False, wait_s: float = 120.0,
-        out_dir: Optional[str] = None, report_path: Optional[str] = None, ask: Optional[Callable[[str], str]] = None,
-        robot_factory=Robot) -> StageReport:
+        mock_hardware: bool = False, out_dir: Optional[str] = None, report_path: Optional[str] = None,
+        ask: Optional[Callable[[str], str]] = None, robot_factory=Robot) -> StageReport:
     out = paths.output_dir(out_dir)
     ask = ask or input
     with stage_run(STAGE, paths.output_report(report_path, "real_robot_execute.json", out),
@@ -261,7 +266,7 @@ def run(*, path: str, vmax: float = VMAX_DEFAULT, dry_run: bool = False, aut: bo
                 print("waiting for /lbr/joint_states ...")
                 if not robot.spin_until(lambda: robot.q is not None, 20.0):
                     raise StageError(STAGE, "no joint states: is the driver running (and LBRServer started on the smartPAD)?")
-                robot.spin_until(robot.has_fri_state, 1.5)
+                robot.spin_until(robot.has_fri_state, 3.0)
                 q_now = robot.q.copy()
                 if robot.has_fri_state():
                     if robot.session != COMMANDING_ACTIVE and not robot.spin_until(lambda: robot.session == COMMANDING_ACTIVE, wait_s):
@@ -271,9 +276,13 @@ def run(*, path: str, vmax: float = VMAX_DEFAULT, dry_run: bool = False, aut: bo
                         raise StageError(STAGE, f"the robot is in {MODE.get(robot.mode, robot.mode)}: it would move without the "
                                                 "enabling switch. Use T1, or add --aut (typed OK and 3 s countdown)")
                     robot.start_mode = robot.mode
-                else:
+                elif mock_hardware:
                     in_aut = False
-                    print("note: no /lbr/state (mock hardware?): FRI session not checked")
+                    print("note: no /lbr/state (--mock-hardware): FRI session and T1/AUT mode not checked")
+                else:
+                    raise StageError(STAGE, "no /lbr/state: FRI session and T1/AUT mode cannot be checked, the robot was not moved. "
+                                            "Real robot: is lbr_state_broadcaster active (ros2 control list_controllers)? "
+                                            "lbr-stack mock hardware: add --mock-hardware")
             else:
                 q_now = phases[0][0].copy()                                   # dry run: pretend the robot is at the path start
             segments = build_plan(q_now, phases, vmax=vmax)
@@ -333,8 +342,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="show the plan and the checks, no ROS, nothing sent")
     parser.add_argument("--aut", action="store_true", help="allow motion in AUT (no enabling switch): typed OK + 3 s countdown")
     parser.add_argument("--wait", type=float, default=120.0, dest="wait_s", help="seconds to wait for COMMANDING_ACTIVE")
+    parser.add_argument("--mock-hardware", action="store_true",
+                        help="lbr-stack mock.launch.py (no /lbr/state): allow running without FRI session/mode checks")
     return run_cli(parser, lambda a: run(path=a.path, vmax=a.vmax, dry_run=a.dry_run, aut=a.aut, wait_s=a.wait_s,
-                                         out_dir=a.out_dir, report_path=a.report), argv)
+                                         mock_hardware=a.mock_hardware, out_dir=a.out_dir, report_path=a.report), argv)
 
 
 if __name__ == "__main__":

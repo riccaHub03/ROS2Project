@@ -117,6 +117,25 @@ class GuardTests(unittest.TestCase):
 
     def test_missing_state_message_is_ignored_only_when_it_was_never_there(self):
         self.assertIn("enabling switch", self.check(session=0, state_fresh=True))
+        # started with FRI state, then /lbr/state stops: session and mode are unchecked, so stop
+        self.assertIn("/lbr/state stopped", self.check(state_fresh=False))
+        self.assertIn("/lbr/state stopped", self.check(session=2, mode=2, state_fresh=False))
+
+
+class FakeRobot:
+    """Robot that answers at once: joints at HOME, FRI state only if ``session`` is given."""
+
+    def __init__(self, session=None, mode=0):
+        self.q, self.session, self.mode, self.start_mode, self.log = HOME.copy(), session, mode, None, []
+
+    def spin_until(self, cond, timeout):
+        return cond()
+
+    def has_fri_state(self):
+        return self.session is not None
+
+    def close(self):
+        pass
 
 
 class StageTests(unittest.TestCase):
@@ -129,6 +148,22 @@ class StageTests(unittest.TestCase):
             self.assertFalse(report.data["confirmed"])
             self.assertEqual(len(report.data["segments"]), 9)
             self.assertTrue((Path(tmp) / "real_robot_execute.json").exists())
+
+    def run_fake(self, robot, **kwargs):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.npz"
+            np.savez(path, phase_0=sweep(0.02))
+            return fs.run(path=str(path), out_dir=tmp, robot_factory=lambda: robot, ask=lambda _: "no", **kwargs)
+
+    def test_no_fri_state_is_refused_unless_mock_hardware(self):
+        with self.assertRaisesRegex(StageError, "no /lbr/state"):
+            self.run_fake(FakeRobot(session=None))
+        with self.assertRaisesRegex(StageError, "aborted by the operator"):       # reaches the MOVE question
+            self.run_fake(FakeRobot(session=None), mock_hardware=True)
+
+    def test_aut_still_needs_aut_with_fri_state(self):
+        with self.assertRaisesRegex(StageError, "AUT"):
+            self.run_fake(FakeRobot(session=fs.COMMANDING_ACTIVE, mode=2), mock_hardware=True)
 
     def test_without_ros_a_real_run_fails_clearly(self):
         with tempfile.TemporaryDirectory() as tmp:

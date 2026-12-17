@@ -1,0 +1,1624 @@
+% Guida ufficiale della pipeline di pick-and-place chirurgico con il KUKA LBR iiwa 7.
+% Compilazione (ambiente conda con Tectonic):
+%   conda run -n latex-env tectonic docs/guida_ufficiale/guida_pipeline.tex
+\documentclass[11pt,a4paper]{article}
+
+% ----------------------------------------------------------------------------------------------- pacchetti
+\usepackage{fontspec}
+\usepackage[italian]{babel}
+\usepackage[a4paper,margin=2cm,headheight=14pt]{geometry}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric}
+\pgfdeclarelayer{lwin}\pgfdeclarelayer{lwsl}\pgfdeclarelayer{lcont}
+\pgfsetlayers{background,lwin,lwsl,lcont,main}
+\usepackage{tabularx,booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+
+% Font: Latin Modern, i predefiniti di fontspec (inclusi in Tectonic).
+
+% ----------------------------------------------------------------------------------------------- colori
+% Un colore per ogni "posto" dove si lancia qualcosa: lo stesso nei riquadri, nelle etichette e negli schemi.
+\definecolor{cWin}{HTML}{1F6FB2}      % Windows
+\definecolor{cWSL}{HTML}{D9730D}      % WSL
+\definecolor{cCont}{HTML}{2E8B57}     % container ROS 2
+\definecolor{cPad}{HTML}{C0392B}      % smartPAD / robot
+\definecolor{cGPU}{HTML}{7D3C98}      % PC con la GPU
+\definecolor{cHost}{HTML}{5D6D7E}     % host Linux
+\definecolor{cCam}{HTML}{8D6E63}      % camera
+\definecolor{cCode}{HTML}{F4F6F7}
+\definecolor{cTitle}{HTML}{17375E}
+
+% \textcolor (che si chiude da solo) e non \color: con XeTeX un \color in un titolo seguito da un cambio pagina
+% lasciava attivo un colore vecchio (testo bianco nelle pagine successive).
+\newcommand{\titlecolor}[1]{\textcolor{cTitle}{#1}}
+\titleformat{\section}{\Large\bfseries}{\titlecolor{\thesection}}{0.8em}{\titlecolor}[\textcolor{cTitle}{\rule{\linewidth}{0.8pt}}]
+\titleformat{\subsection}{\large\bfseries}{\titlecolor{\thesubsection}}{0.7em}{\titlecolor}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\titlecolor{\thesubsubsection}}{0.6em}{\titlecolor}
+
+% ----------------------------------------------------------------------------------------------- comandi
+\DeclareUrlCommand\code{\urlstyle{tt}}                    % percorsi, topic e nomi: vanno a capo dove serve
+\newcommand{\loc}[2]{{\setlength{\fboxsep}{1.5pt}\colorbox{#1}{\sffamily\bfseries\scriptsize\textcolor{white}{\strut #2}}}}
+\newcommand{\WIN}{\loc{cWin}{Windows}}
+\newcommand{\WSL}{\loc{cWSL}{WSL}}
+\newcommand{\CONT}{\loc{cCont}{container}}
+\newcommand{\PAD}{\loc{cPad}{smartPAD}}
+\newcommand{\GPU}{\loc{cGPU}{PC GPU}}
+\newcommand{\HOST}{\loc{cHost}{PC Linux}}
+\newcommand{\pred}[1]{\textbf{#1}}                         % valore predefinito
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Riquadri: perché (ragionamento), attenzione (sicurezza), nota, stato
+\newtcolorbox{perche}[1][]{enhanced,breakable,colback=cWin!6,colframe=cWin,fonttitle=\bfseries\sffamily,
+  title={Perché così#1},arc=2pt,boxrule=0.6pt,left=6pt,right=6pt}
+\newtcolorbox{attenzione}[1][]{enhanced,breakable,colback=cPad!6,colframe=cPad,fonttitle=\bfseries\sffamily,
+  title={Attenzione#1},arc=2pt,boxrule=0.6pt,left=6pt,right=6pt}
+\newcommand{\cfgbadge}[2]{{\setlength{\fboxsep}{1.5pt}\colorbox{#1}{\sffamily\bfseries\scriptsize\textcolor{white}{\strut\,#2\,}}}}
+\newcommand{\cfgL}{\cfgbadge{cHost}{Linux}}
+\newcommand{\cfgW}{\cfgbadge{cWin}{Windows}}
+\newtcolorbox{confL}[1][]{enhanced,breakable,colback=cHost!4,colframe=cHost,boxrule=0.5pt,leftrule=3pt,arc=1pt,
+  fonttitle=\bfseries\sffamily\small,title={Configurazione Linux \textmd{(PC con Ubuntu)}#1}}
+\newtcolorbox{confW}[1][]{enhanced,breakable,colback=cWin!4,colframe=cWin,boxrule=0.5pt,leftrule=3pt,arc=1pt,
+  fonttitle=\bfseries\sffamily\small,title={Configurazione Windows \textmd{(portatile Windows + WSL)}#1}}
+\newtcolorbox{nota}[1][]{enhanced,breakable,colback=yellow!8,colframe=yellow!55!black,fonttitle=\bfseries\sffamily,
+  title={Nota#1},arc=2pt,boxrule=0.6pt,left=6pt,right=6pt}
+\newtcolorbox{stato}[1][]{enhanced,breakable,colback=cCont!6,colframe=cCont,fonttitle=\bfseries\sffamily,
+  title={Stato#1},arc=2pt,boxrule=0.6pt,left=6pt,right=6pt}
+
+\definecolor{cComment}{gray}{0.42}
+\definecolor{cBreak}{gray}{0.6}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,breakatwhitespace=false,columns=fullflexible,keepspaces=true,
+  showstringspaces=false,commentstyle=\color{cComment}\itshape,keywordstyle=\color{cTitle}\bfseries,
+  postbreak=\mbox{\textcolor{cBreak}{$\hookrightarrow$}\space},upquote=true}
+% Riquadro dei comandi: il colore del bordo dice dove si lancia.
+\newtcblisting{cmd}[2][]{enhanced,listing only,colback=cCode,colframe=#2,boxrule=0.6pt,arc=2pt,
+  left=4pt,right=4pt,top=1pt,bottom=1pt,listing options={language=bash,#1},
+  before skip=11pt,overlay unbroken and first={\node[anchor=south east,fill=#2,font=\sffamily\bfseries\scriptsize,
+  inner sep=2pt,rounded corners=1pt] at ([xshift=-6pt,yshift=-0.5pt]frame.north east) {\textcolor{white}{\csname tag@#2\endcsname}};}}
+\expandafter\def\csname tag@cWin\endcsname{Windows}
+\expandafter\def\csname tag@cWSL\endcsname{WSL}
+\expandafter\def\csname tag@cCont\endcsname{container}
+\expandafter\def\csname tag@cPad\endcsname{smartPAD}
+\expandafter\def\csname tag@cGPU\endcsname{PC GPU}
+\expandafter\def\csname tag@cHost\endcsname{PC Linux}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{cTitle}Guida ufficiale della pipeline}
+\fancyhead[R]{\small\sffamily\color{cTitle}KUKA LBR iiwa 7 · RealSense D456}
+\fancyfoot[C]{\small\thepage}
+\setlist{itemsep=2pt,topsep=3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\hypersetup{pdftitle={Guida ufficiale della pipeline},pdfauthor={Progetto ROS 2}}
+
+\begin{document}
+
+% =============================================================================================== copertina
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[cTitle] (current page.north west) rectangle ([yshift=-7.5cm]current page.north east);
+  \node[anchor=north west,text=white,font=\sffamily\bfseries\fontsize{30}{36}\selectfont,align=left]
+    at ([xshift=2cm,yshift=-2cm]current page.north west) {Guida ufficiale\\della pipeline};
+  \node[anchor=north west,text=white!85!cTitle,font=\sffamily\Large,align=left]
+    at ([xshift=2cm,yshift=-5.2cm]current page.north west)
+    {Pick-and-place di strumenti chirurgici con il KUKA LBR iiwa 7};
+  \foreach \c/\t [count=\i] in {cWin/Windows,cWSL/WSL,cCont/container,cPad/smartPAD,cGPU/PC GPU,cHost/PC Linux} {
+    \node[fill=\c,text=white,font=\sffamily\bfseries\small,minimum width=2.4cm,minimum height=0.8cm,rounded corners=2pt]
+      at ([xshift=-0.6cm+\i*2.7cm,yshift=-9cm]current page.north west) {\t};
+  }
+\end{tikzpicture}
+\vspace*{9.3cm}
+
+{\sffamily\large
+Questa guida spiega \textbf{come far funzionare tutta la pipeline}: dove si lancia ogni programma, con quali opzioni,
+come parlano fra loro i pezzi (USB, TCP, UDP/FRI, ROS 2/DDS, HTTP, ZeroMQ, SSH) e \textbf{perché} è stata fatta ogni scelta.\par}
+
+\vspace{1cm}
+\begin{tcolorbox}[colback=cCode,colframe=cTitle,boxrule=0.6pt,arc=2pt,title={\sffamily\bfseries Come si legge},fonttitle=\color{white}]
+\begin{itemize}
+  \item Il progetto funziona in \textbf{due configurazioni}: \cfgL\ PC con Ubuntu e \cfgW\ portatile Windows con WSL
+        (capitolo~2). Dove sono diverse la guida ha due riquadri separati: si segue solo quello del proprio PC.
+  \item Il \textbf{colore} dice \textbf{dove} si lancia un comando: \CONT\ \PAD\ \GPU\ in tutte e due le configurazioni,
+        \HOST\ solo in quella Linux, \WIN\ e \WSL\ solo in quella Windows.
+        Lo stesso colore è sul bordo dei riquadri dei comandi e negli schemi.
+  \item I valori \pred{in grassetto} sono i \textbf{predefiniti} del codice.
+  \item Riquadri: \textcolor{cWin}{\textbf{Perché così}} (il ragionamento dietro la scelta),
+        \textcolor{cPad}{\textbf{Attenzione}} (sicurezza), \textcolor{yellow!55!black}{\textbf{Nota}} (dettaglio utile),
+        \textcolor{cCont}{\textbf{Stato}} (cosa è provato e cosa no).
+\end{itemize}
+\end{tcolorbox}
+
+\vfill
+{\sffamily\small Versione del 17 dicembre 2026 · repository \code{riccaHub03/ROS2Project} ·
+fonte: il codice del repository e \code{docs/guida/}. Se codice e guida non coincidono, vale il codice.}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =============================================================================================== 1
+\section{Il quadro d'insieme}
+
+Una frase dell'operatore (``passami le pinze dal vassoio 2 al vassoio 1'') diventa un movimento del robot reale.
+La catena ha nove stadi; ognuno si lancia anche da solo e scrive un report JSON nella cartella della prova.
+
+\begin{center}
+\begin{tikzpicture}[node distance=4mm and 3mm,
+  st/.style={draw=#1,fill=#1!10,rounded corners=2pt,font=\sffamily\small\bfseries,minimum height=8mm,minimum width=17mm,align=center},
+  fl/.style={font=\ttfamily\scriptsize,text=black!70,align=center},
+  ar/.style={-{Stealth[length=2mm]},thick,black!60}]
+  \node[st=cCont] (plan) {plan};
+  \node[st=cCam,right=of plan] (cap) {capture};
+  \node[st=cCont,right=of cap] (seg) {segment};
+  \node[st=cCont,right=of seg] (ref) {refine};
+  \node[st=cCont,right=of ref] (dep) {deproject};
+  \node[st=cGPU,below=12mm of dep] (gra) {grasp};
+  \node[st=cGPU,left=of gra] (sim) {simulate};
+  \node[st=cPad,left=of sim] (rob) {robot};
+  \node[st=cCont,left=of rob] (vid) {video};
+  \foreach \a/\b in {plan/cap,cap/seg,seg/ref,ref/dep,dep/gra,gra/sim,sim/rob,rob/vid} \draw[ar] (\a) -- (\b);
+  \node[fl,above=1mm of plan] {Qwen};
+  \node[fl,above=1mm of cap] {RealSense + TF};
+  \node[fl,above=1mm of seg] {SAM 3};
+  \node[fl,above=1mm of ref] {Qwen};
+  \node[fl,above=1mm of dep] {calibrazione};
+  \node[fl,below=1mm of gra] {GraspGen};
+  \node[fl,below=1mm of sim] {PyBullet};
+  \node[fl,below=1mm of rob] {FRI 1.16};
+  \node[fl,below=1mm of vid] {evidenze};
+\end{tikzpicture}
+\end{center}
+
+\begin{longtable}{@{}P{2.2cm}P{4.2cm}P{5.2cm}P{4.4cm}@{}}
+\toprule
+\textbf{Stadio} & \textbf{Modulo} & \textbf{Cosa fa} & \textbf{Uscita} \\ \midrule\endhead
+\code{plan} & \code{pipeline/plan.py} & Qwen trasforma la frase in strumento, vassoio di partenza e di arrivo & \code{plan.json} \\
+\code{capture} & \code{pipeline/real/capture.py}, \code{ros_camera.py}, \code{calibration.py} & un fotogramma RGB-D sincronizzato da ROS~2, TF della camera e della flangia, confronto con la calibrazione & \code{real_capture.json}, \code{real_capture_rgb.png}, \code{real_capture_depth.npy} \\
+\code{segment} & \code{pipeline/real/segment.py} & SAM~3 con il nome dello strumento come testo & \code{real_segmentation.json}, maschera, overlay \\
+\code{refine} & \code{pipeline/real/refine.py} & Qwen etichetta 10 fette (impugnatura / presa / lama) secondo \code{config/segmentation_rules.md}; il codice tiene la zona di presa & \code{real_refinement.json}, \code{real_refined_overlay.png} \\
+\code{deproject} & \code{pipeline/real/deproject.py} & maschera + profondità $\rightarrow$ nuvola di punti nel frame della base & \code{real_deprojection.json}, \code{real_deprojection_cloud.ply} \\
+\code{grasp} & \code{pipeline/grasp.py}, \code{pipeline/graspgen/} & candidati di presa dal server GraspGen & \code{grasp.json}, \code{grasp_graspgen.json} \\
+\code{simulate} & \code{pipeline/real/simulation_preview.py}, \code{pipeline/sim/} & IK, limiti e collisioni dell'intero pick-and-place in PyBullet; sceglie il primo candidato fattibile & \code{real_simulation_preview.json}, \code{simulation/graspgen_sim_joint_path.npz} \\
+\code{robot} & \code{pipeline/real/fri_stream.py} & invia il percorso validato al robot (conferma \code{MOVE}) & \code{real_robot_execute.json}, log CSV \\
+\code{video} & \code{pipeline/real/evidence_video.py} & video delle evidenze (solo per le prove su clip) & \code{.mp4} \\
+\bottomrule
+\end{longtable}
+
+\begin{perche}
+\begin{itemize}
+  \item \textbf{Ogni stadio scrive un report e il successivo lo rilegge.} Si può ripartire da metà
+        (\code{--from-stage}) e fermarsi prima (\code{--stop-after}) senza rifare SAM~3 o GraspGen; ogni report porta le impronte
+        (\code{sha256}) dei file da cui viene, così non si mescolano prove diverse.
+  \item \textbf{Il robot riceve solo un percorso già validato in PyBullet}, mai una presa ``grezza'' di GraspGen.
+  \item \textbf{Nessun ripiego silenzioso}: con \code{--require-llm} niente piano a parole chiave, con \code{--grasp-backend} \code{graspgen}
+        niente prese PCA. Una prova o usa i componenti veri o si ferma con un errore chiaro.
+\end{itemize}
+\end{perche}
+
+% =============================================================================================== 2
+\section{Le due configurazioni}\label{sec:config}
+
+Il progetto funziona su \textbf{due tipi di PC}, e la guida li tiene separati:
+
+\begin{itemize}
+  \item \cfgL\ \textbf{Configurazione Linux}: un PC con \textbf{Ubuntu 22.04 installato direttamente} (il PC del laboratorio, il PC Linux
+        di un collega). Tutto passa dal PC: camera, rete del robot, Ollama.
+  \item \cfgW\ \textbf{Configurazione Windows}: un \textbf{portatile Windows con la WSL}. Linux gira in una macchina virtuale di Windows,
+        quindi alcune cose restano per forza su Windows (camera, scheda di rete, Ollama) e vanno ``portate'' nella WSL.
+\end{itemize}
+
+In \textbf{tutte e due} la pipeline, il driver del robot, SAM~3 e PyBullet girano nello \textbf{stesso container} \CONT\ creato dalla
+stessa immagine; il controller KUKA, la smartPAD e il PC GPU sono gli stessi. Cambia solo quello che sta \textbf{fuori} dal container.
+Nel resto della guida un blocco senza etichetta vale per entrambe; dove le strade si separano ci sono due riquadri, uno
+\cfgL\ e uno \cfgW: si segue solo quello del proprio PC.
+
+\subsection{Cosa cambia fra le due}
+
+\begin{longtable}{@{}P{3.1cm}P{6.3cm}P{6.6cm}@{}}
+\toprule
+\textbf{Aspetto} & \cfgL\ \textbf{PC Linux} & \cfgW\ \textbf{Windows + WSL} \\ \midrule\endhead
+Sistema & Ubuntu 22.04 sul disco & Windows 11 + WSL2 (Ubuntu) con rete \emph{mirrored} \\
+Comandi fuori dal container & terminale del PC \HOST & terminale della WSL \WSL; PowerShell \WIN\ per rete e firewall \\
+Creazione del container & \code{USB_DEVICES=1} \code{bash} \code{scripts/docker_shell.sh} (passa la camera) & \code{bash} \code{scripts/docker_shell.sh} \\
+Finestre grafiche & X11 del PC (\code{xhost} \code{+local:} se non si aprono) & WSLg, automatico \\
+Camera & USB al PC; la legge \code{realsense2_camera} \textbf{nel container} & USB a Windows; la legge il Python di Windows e la manda al container col \textbf{ponte} TCP 50551 \\
+TF della camera & \code{publish_tf_command} (verso \code{camera_link}) & \code{publish_tf_command_optical} (verso il frame ottico) \\
+Rete verso il KUKA & 192.168.10.11/24 sulla scheda Ethernet del PC; \code{ufw} se attivo & 192.168.10.11/24 sulla scheda di Windows; rete \emph{mirrored}; firewall di Hyper-V e regola UDP 30200 \\
+Ollama (Qwen) & \code{scripts/run_ollama.sh}, l'Ollama del progetto & Ollama per Windows \\
+Tunnel SSH verso GraspGen & terminale del PC & terminale della WSL \\
+Calibrazione & script passo per passo o procedura guidata a un clic & script passo per passo nel container \\
+Provato & robot, camera e calibrazione mano-occhio del laboratorio & rete, FRI col robot in T1, ponte della camera a 15~fps \\
+\bottomrule
+\end{longtable}
+
+\begin{perche}[: perché la configurazione Windows ha più pezzi]
+\begin{itemize}
+  \item \textbf{Camera}: RealSense non funziona nella WSL2. Passata alla WSL con \code{usbipd}, la camera veniva vista ma non mandava
+        fotogrammi; su Windows i driver sono nativi. Per questo la legge Windows e un ponte TCP la porta nel container.
+  \item \textbf{Rete}: FRI è tempo reale e i pacchetti del controller devono arrivare al driver senza traduzioni. Con la rete NAT
+        predefinita della WSL si fermerebbero su Windows; con la rete \emph{mirrored} la WSL (e il container) vede la scheda di
+        Windows.
+  \item Su Linux nessuno di questi passaggi esiste: è la configurazione più semplice e quella con cui il laboratorio lavora.
+\end{itemize}
+\end{perche}
+
+\subsection{Configurazione Linux: lo schema}
+
+\begin{center}
+\begin{tikzpicture}[font=\sffamily\small,
+  box/.style={draw=#1,fill=#1!8,rounded corners=3pt,thick},
+  prog/.style={draw=#1,fill=white,rounded corners=2pt,font=\sffamily\scriptsize,align=center,minimum width=25mm,minimum height=8mm},
+  ext/.style={draw=#1,fill=#1!10,thick,rounded corners=2pt,align=center,font=\sffamily\scriptsize,minimum height=10mm},
+  lab/.style={font=\sffamily\bfseries\scriptsize,text=#1,anchor=north west,inner sep=3pt},
+  ln/.style={-{Stealth[length=2mm]},thick,#1},
+  pl/.style={font=\ttfamily\scriptsize,fill=white,inner sep=1pt,align=center}]
+  \node[prog=cHost] (oll) at (0,0.2) {Ollama (Qwen)\\\texttt{run\_ollama.sh}};
+  \node[prog=cHost] (eth) at (0,-2.8) {scheda Ethernet\\192.168.10.11};
+  \node[prog=cCont] (drv) at (5.3,0.2) {driver lbr-stack\\\texttt{ros2\_control\_node}};
+  \node[prog=cCont] (pip) at (8.6,0.2) {pipeline\\\texttt{run\_pipeline\_real.py}};
+  \node[prog=cCont] (rs) at (5.3,-1.3) {\texttt{realsense2\_camera}};
+  \node[prog=cCont] (sam) at (8.6,-1.3) {SAM 3, PyBullet,\\TF, controlli};
+  \begin{pgfonlayer}{lcont}
+    \node[box=cCont,fit=(drv)(pip)(rs)(sam),inner xsep=6pt,inner ysep=6pt,yshift=2.5mm] (cont) {};
+    \node[lab=cCont] at (cont.north west) {container \texttt{surgical\_ros2}};
+  \end{pgfonlayer}
+  \begin{pgfonlayer}{lwin}
+    \node[box=cHost,fit=(oll)(eth)(cont),inner xsep=6pt,inner ysep=6pt,yshift=2.5mm] (pc) {};
+    \node[lab=cHost] at (pc.north west) {PC Linux (Ubuntu 22.04)};
+  \end{pgfonlayer}
+  \node[ext=cCam] (cam) at (-3.0,-1.3) {RealSense\\D456};
+  \node[ext=cPad] (kuka) at (1.2,-5.2) {controller KUKA (X66)\\192.168.10.10};
+  \node[ext=cPad] (arm) at (5.0,-5.2) {braccio iiwa 7\\+ smartPAD};
+  \node[ext=cGPU] (gpu) at (10.7,-5.2) {PC con GPU: GraspGen\\127.0.0.1:5556};
+  \draw[ln=cCam] (cam) -- node[pl,above,pos=0.2]{USB 3} (rs);
+  \draw[ln=cHost] (cont.west |- oll) -- node[pl,above]{HTTP 11434} (oll);
+  \draw[ln=cPad,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (kuka.north) -- node[pl,left]{Ethernet} (eth.south);
+  \draw[ln=cPad,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (eth.east) to[out=0,in=225] node[pl,pos=0.35,below right]{FRI, UDP 30200} (drv.south west);
+  \draw[ln=cPad,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (kuka) -- (arm);
+  \draw[ln=cGPU,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (gpu.north) |- node[pl,pos=0.25,right]{ZeroMQ 5556\\via tunnel SSH} (pip.east);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Configurazione Windows: lo schema}
+
+\begin{center}
+\begin{tikzpicture}[font=\sffamily\small,
+  box/.style={draw=#1,fill=#1!8,rounded corners=3pt,thick},
+  prog/.style={draw=#1,fill=white,rounded corners=2pt,font=\sffamily\scriptsize,align=center,minimum width=25mm,minimum height=8mm},
+  ext/.style={draw=#1,fill=#1!10,thick,rounded corners=2pt,align=center,font=\sffamily\scriptsize,minimum height=10mm},
+  lab/.style={font=\sffamily\bfseries\scriptsize,text=#1,anchor=north west,inner sep=3pt},
+  ln/.style={-{Stealth[length=2mm]},thick,#1},
+  pl/.style={font=\ttfamily\scriptsize,fill=white,inner sep=1pt,align=center}]
+  % Windows (colonna a sinistra)
+  \node[prog=cWin] (oll) at (0,0.2) {Ollama (Qwen)};
+  \node[prog=cWin] (snd) at (0,-1.3) {ponte camera \texttt{send}\\(pyrealsense2)};
+  \node[prog=cWin] (eth) at (0,-2.8) {scheda Ethernet\\192.168.10.11};
+  % container dentro la WSL
+  \node[prog=cCont] (drv) at (5.3,0.2) {driver lbr-stack\\\texttt{ros2\_control\_node}};
+  \node[prog=cCont] (pip) at (8.6,0.2) {pipeline\\\texttt{run\_pipeline\_real.py}};
+  \node[prog=cCont] (rcv) at (5.3,-1.3) {ponte camera \texttt{ros}\\\texttt{realsense\_bridge}};
+  \node[prog=cCont] (sam) at (8.6,-1.3) {SAM 3, PyBullet,\\TF, controlli};
+  \node[prog=cWSL] (rsw) at (6.95,-2.9) {\texttt{rs\_windows.sh}: lancia\\il Python di Windows};
+  \begin{pgfonlayer}{lcont}
+    \node[box=cCont,fit=(drv)(pip)(rcv)(sam),inner xsep=6pt,inner ysep=6pt,yshift=2.5mm] (cont) {};
+    \node[lab=cCont] at (cont.north west) {container \texttt{surgical\_ros2}};
+  \end{pgfonlayer}
+  \begin{pgfonlayer}{lwsl}
+    \node[box=cWSL,fit=(cont)(rsw),inner xsep=6pt,inner ysep=6pt,yshift=2.5mm] (wsl) {};
+    \node[lab=cWSL] at (wsl.north west) {WSL2 (Ubuntu), rete \emph{mirrored}};
+  \end{pgfonlayer}
+  \begin{pgfonlayer}{lwin}
+    \node[box=cWin,fit=(oll)(eth)(wsl),inner xsep=6pt,inner ysep=6pt,yshift=2.5mm] (win) {};
+    \node[lab=cWin] at (win.north west) {portatile Windows};
+  \end{pgfonlayer}
+  % fuori dal portatile
+  \node[ext=cCam] (cam) at (-3.0,-1.3) {RealSense\\D456};
+  \node[ext=cPad] (kuka) at (1.2,-5.2) {controller KUKA (X66)\\192.168.10.10};
+  \node[ext=cPad] (arm) at (5.0,-5.2) {braccio iiwa 7\\+ smartPAD};
+  \node[ext=cGPU] (gpu) at (10.7,-5.2) {PC con GPU: GraspGen\\127.0.0.1:5556};
+  \draw[ln=cCam] (cam) -- node[pl,above]{USB 3} (snd);
+  \draw[ln=cWin] (snd) -- node[pl,above]{TCP 50551} (rcv);
+  \draw[ln=cWin] (cont.west |- oll) -- node[pl,above]{HTTP 11434} (oll);
+  \draw[ln=cPad,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (kuka.north) -- node[pl,left]{Ethernet} (eth.south);
+  \draw[ln=cPad,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (eth.east) to[out=0,in=225] node[pl,pos=0.35,below right]{FRI, UDP 30200} (drv.south west);
+  \draw[ln=cPad,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (kuka) -- (arm);
+  \draw[ln=cGPU,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (gpu.north) |- node[pl,pos=0.25,right]{ZeroMQ 5556\\via tunnel SSH} (pip.east);
+\end{tikzpicture}
+\end{center}
+
+\subsection{I posti}
+
+\begin{longtable}{@{}P{2.4cm}P{2.2cm}P{4.6cm}P{6.8cm}@{}}
+\toprule
+\textbf{Sigla} & \textbf{Config.} & \textbf{Dove} & \textbf{Come ci si arriva} \\ \midrule\endhead
+\HOST & \cfgL & il PC con Ubuntu, fuori dal container & terminale normale \\
+\WIN & \cfgW & PowerShell o app di Windows & --- \\
+\WSL & \cfgW & terminale Linux del portatile, fuori dal container & si apre ``Ubuntu'' o \code{wsl}; vede anche i programmi di Windows (\code{powershell.exe}, \code{usbipd.exe}) \\
+\CONT & entrambe & il container ROS~2 del progetto (\code{/workspace}) & \code{bash} \code{scripts/docker_shell.sh}; per robot e camera \textbf{in ogni terminale} \code{source} \code{scripts/robot_env.sh} \\
+\GPU & entrambe & il PC con la scheda NVIDIA che ospita GraspGen & SSH \\
+\PAD & entrambe & il pannello del KUKA & --- \\
+\bottomrule
+\end{longtable}
+
+\begin{nota}[: la parola ``host'' nelle opzioni di Docker]
+In \code{--network} \code{host} e \code{--ipc} \code{host} ``host'' vuol dire \textbf{la macchina che ospita il container}: il PC
+\cfgL\ oppure la WSL \cfgW. Non è un terzo posto.
+\end{nota}
+
+\subsection{Il container del progetto}
+
+\begin{confL}
+\begin{cmd}{cHost}
+bash scripts/docker_shell.sh build            # una volta: l'immagine (~8 GB)
+USB_DEVICES=1 bash scripts/docker_shell.sh    # la prima volta: crea il container con la camera
+bash scripts/docker_shell.sh                  # le volte dopo: riapre lo stesso container
+xhost +local:                                 # solo se le finestre non si aprono
+\end{cmd}
+\end{confL}
+\begin{confW}
+\begin{cmd}{cWSL}
+bash scripts/docker_shell.sh build    # una volta: l'immagine (~8 GB)
+bash scripts/docker_shell.sh          # crea (la prima volta) o riapre il container
+\end{cmd}
+La camera resta su Windows: niente \code{USB_DEVICES}.
+\end{confW}
+
+Lo script crea il container con queste opzioni (\code{scripts/docker_shell.sh}):
+
+\begin{longtable}{@{}P{4.6cm}P{11.4cm}@{}}
+\toprule
+\textbf{Opzione di \code{docker} \code{run}} & \textbf{Perché} \\ \midrule\endhead
+\code{--network} \code{host} & il container usa le schede di rete di chi lo ospita (il PC \cfgL, la WSL \cfgW). FRI (UDP 30200) deve arrivare al driver
+senza traduzioni di indirizzi; anche il ponte della camera, Ollama e il tunnel di GraspGen sono su \code{localhost}. \\
+\code{--ipc} \code{host} & la memoria condivisa della macchina che ospita il container (\code{/dev/shm}, gigabyte) al posto dei 64~MB predefiniti di Docker. Il profilo
+DDS del kit riserva 16~MB per ogni processo ROS: con 64~MB i nodi non si parlano (vedi §\ref{sec:dds}). \\
+\code{-v} \code{<progetto>:/workspace} & il codice resta fuori dal container: il container si può ricreare senza perdere nulla. \\
+\code{DISPLAY}, \code{/tmp/.X11-unix} \cfgL & le finestre (anteprime, twin PyBullet, finestra cartesiana) escono sullo schermo del PC (X11). \\
+\code{WAYLAND_DISPLAY}, \code{/mnt/wslg} \cfgW & le stesse finestre escono su Windows tramite WSLg. Lo script sceglie da solo: se esiste \code{/mnt/wslg} è nella WSL. \\
+\code{USB_DEVICES=1} \cfgL & passa \code{/dev} al container, così \code{realsense2_camera} vede la camera collegata al PC. \\
+\bottomrule
+\end{longtable}
+
+\begin{attenzione}[: le opzioni valgono solo alla creazione]
+Le opzioni di \code{docker} \code{run} non si cambiano su un container esistente. Il vecchio \code{container_ROS2_v3} (creato a ottobre
+senza \code{--ipc} \code{host}) ha causato il problema del 16 dicembre: il driver si collegava al robot, ma i suoi controller morivano e
+\code{/lbr/joint_states} non arrivava. Si usa sempre \code{surgical_ros2}, creato da \code{docker_shell.sh}.
+\end{attenzione}
+
+Dentro il container, una volta:
+
+\begin{cmd}{cCont}
+bash scripts/ros2_setup.sh                                # lbr-stack FRI 1.16 in ROS2_workspace + kit del laboratorio (10-20 min)
+env -u PYTHONPATH python3 -m pipeline.prepare_assets       # URDF iiwa 7 e Robotiq 2F-140 alle revisioni fissate
+python3 scripts/download_sam3.py                          # pesi di SAM 3 in data/external/sam3-prepared (accesso Hugging Face)
+\end{cmd}
+
+E in \textbf{ogni} terminale che parla col robot o con la camera:
+
+\begin{cmd}{cCont}
+source scripts/robot_env.sh      # ROS 2 Humble + lbr-stack + kit + profilo DDS + ROS_DOMAIN_ID=30 + PYTHONPATH del progetto
+\end{cmd}
+
+\begin{perche}[: cosa fa \code{robot_env.sh}]
+\begin{itemize}
+  \item \textbf{Pulisce l'ambiente} (\code{AMENT_PREFIX_PATH}, \code{PYTHONPATH}, \dots) e carica un solo workspace: due lbr-stack di
+        versioni diverse nello stesso terminale danno errori incomprensibili.
+  \item Carica \code{third_party/medrob_iiwa_kit/scripts/env.sh}: ROS~2 Humble, \code{LBR_WS} (il nostro \code{ROS2_workspace}),
+        il kit e il \textbf{profilo Fast DDS per immagini grandi}.
+  \item Imposta \code{ROS_DOMAIN_ID=}\pred{30} se non è già impostato: driver, camera e pipeline devono stare nello stesso dominio.
+  \item Lancia \code{fastdds} \code{shm} \code{clean}: toglie i segmenti di memoria condivisa lasciati dai programmi chiusi con Ctrl-C.
+  \item Se \code{/dev/shm} è sotto 256~MB stampa un avviso: è il segno di un container creato senza \code{--ipc} \code{host}.
+\end{itemize}
+\end{perche}
+
+% =============================================================================================== 3
+\section{Le comunicazioni, una per una}
+
+\begin{longtable}{@{}P{3.3cm}P{2.6cm}P{2.6cm}P{7.3cm}@{}}
+\toprule
+\textbf{Tratto} & \textbf{Protocollo} & \textbf{Porta} & \textbf{Formato e verso} \\ \midrule\endhead
+camera $\rightarrow$ container \cfgL & USB 3 (UVC) & --- & colore + profondità letti da \code{realsense2_camera} nel container \\
+camera $\rightarrow$ Windows \cfgW & USB 3 (UVC) & --- & colore + profondità letti da \code{pyrealsense2} col Python di Windows \\
+Windows $\rightarrow$ container \cfgW & TCP & \pred{50551} & ponte \code{rs-bridge/1}: intestazione JSON, poi fotogrammi binari (§\ref{sec:ponte}) \\
+nodi ROS~2 fra loro & DDS (Fast DDS) & SHM + UDP 127.0.0.1 & messaggi ROS: immagini, giunti, comandi, TF (§\ref{sec:dds}) \\
+driver $\leftrightarrow$ controller KUKA & FRI 1.16 su UDP & \pred{30200} & un pacchetto ogni \pred{10~ms} in ciascun verso (§\ref{sec:fri}) \\
+pipeline $\rightarrow$ Ollama & HTTP + JSON & \pred{11434} & \code{POST} \code{/v1/chat/completions}, \code{POST} \code{/api/chat}, \code{GET} \code{/api/tags} (§\ref{sec:ollama}) \\
+pipeline $\rightarrow$ GraspGen & ZeroMQ REQ/REP, msgpack & \pred{5556} & \code{metadata}, poi \code{infer} con la nuvola (§\ref{sec:zmq}) \\
+PC $\rightarrow$ PC GPU & SSH (tunnel) & 22 $\rightarrow$ 5556 & inoltro locale: \code{127.0.0.1:5556} del nostro PC arriva a \code{127.0.0.1:5556} del PC GPU \\
+\bottomrule
+\end{longtable}
+
+% ------------------------------------------------------------------------------------------------
+\subsection{USB: la camera e i suoi due percorsi}
+
+La D456 vuole un collegamento \textbf{USB 3.2}: con USB 2.1 la profondità non parte o è molto limitata. La camera la usa
+\textbf{un programma alla volta}: ponte, RealSense Viewer, \code{realsense2_camera} e \code{usbipd} \code{attach} si escludono a vicenda.
+
+\begin{confL}
+La camera si collega al PC e la legge il driver ROS~2 \code{realsense2_camera} \textbf{dentro il container}, che la vede perché è stato
+creato con \code{USB_DEVICES=1}. Niente ponte. Avvio: §\ref{sec:camera-avvio}.
+\end{confL}
+\begin{confW}
+La camera si collega al portatile e la legge il \textbf{Python di Windows} (venv \texttt{\%USERPROFILE\%}\allowbreak\texttt{\textbackslash .venvs\textbackslash realsense}
+o conda \code{realsense}, con \code{pyrealsense2==2.59.2}); il ponte TCP (sezione seguente) la porta nel container. RealSense non
+funziona nella WSL2: passata alla WSL con \code{usbipd}, la camera veniva vista ma \textbf{non mandava fotogrammi}.
+\end{confW}
+
+% ------------------------------------------------------------------------------------------------
+\subsection{TCP 50551: il ponte della camera (solo configurazione Windows)}\label{sec:ponte}
+
+\cfgW\ Serve solo quando la camera è collegata a Windows. Nella configurazione Linux questa sezione non si usa.
+
+\code{scripts/realsense_bridge.py} ha due metà. Il \textbf{mittente} (\code{send}, Python di Windows) apre la camera, allinea la
+profondità al colore e spedisce i fotogrammi; il \textbf{ricevitore} (\code{ros}, nel container) accetta la connessione e li
+pubblica come farebbe un driver ROS~2.
+
+\begin{center}
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  b/.style={draw=#1,fill=#1!10,rounded corners=2pt,minimum height=7mm,align=center,thick},
+  ar/.style={-{Stealth[length=2mm]},thick}]
+  \node[b=cCam] (cam) at (0,0) {D456\\USB 3};
+  \node[b=cWin,right=5mm of cam] (s) {\texttt{send}\\pyrealsense2\\\texttt{rs.align(color)}};
+  \node[b=cCont,right=24mm of s] (r) {\texttt{ros}\\ricevitore\\nodo \texttt{realsense\_bridge}};
+  \node[b=cCont,right=5mm of r,align=left] (t) {\texttt{/camera/color/image\_raw}\\\texttt{/camera/aligned\_depth\_to\_color/image\_raw}\\\texttt{/camera/color/camera\_info}\\\texttt{/camera/aligned\_depth\_to\_color/camera\_info}};
+  \draw[ar] (cam) -- (s);
+  \draw[ar] (s) -- node[above]{TCP 127.0.0.1:50551} node[below]{\texttt{TCP\_NODELAY}} (r);
+  \draw[ar] (r) -- (t);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Il protocollo \code{rs-bridge/1}}, byte per byte (tutto little-endian):
+\begin{enumerate}
+  \item \textbf{Intestazione}, una volta per connessione: 4 byte di lunghezza (\code{<I}), poi un JSON con
+        \code{proto="rs-bridge/1"}, \code{width}, \code{height}, \code{fps}, le intrinseche di fabbrica \code{fx} \code{fy} \code{cx} \code{cy},
+        i 5 coefficienti di distorsione \code{coeffs}, \code{depth_scale}, nome, numero di serie e tipo di USB della camera.
+  \item \textbf{Fotogrammi}, uno dopo l'altro: una struttura fissa \code{<4sQdII} di 28 byte = \code{"RSF1"} (marcatore),
+        numero del fotogramma, istante di acquisizione (secondi, orologio del mittente), byte del colore, byte della profondità;
+        poi i byte del colore (\code{bgr8}, $w\cdot h\cdot 3$) e della profondità (\code{z16}, $w\cdot h\cdot 2$).
+\end{enumerate}
+Il ricevitore controlla marcatore e dimensioni a ogni fotogramma: se non tornano chiude la connessione invece di pubblicare
+immagini sbagliate.
+
+\begin{longtable}{@{}P{3.6cm}P{12.4cm}@{}}
+\toprule
+\textbf{Opzione} & \textbf{Significato (predefinito)} \\ \midrule\endhead
+\multicolumn{2}{@{}l}{\textbf{\code{send}} (lanciato da \WSL\ con \code{bash} \code{scripts/rs_windows.sh} \code{scripts/realsense_bridge.py} \code{send})} \\
+\code{--color} \code{LxA@fps} & profilo del colore; la profondità viene allineata a questo (\pred{640x480@15}; \code{1280x720@15} con USB 3) \\
+\code{--host}, \code{--port} & dove si trova il ricevitore (\pred{127.0.0.1}, \pred{50551}) \\
+\code{--stats-s} & ogni quanti secondi stampare la frequenza (\pred{10}); vale anche per \code{ros} \\
+\multicolumn{2}{@{}l}{\textbf{\code{ros}} (lanciato nel \CONT\ con \code{python3} \code{scripts/realsense_bridge.py} \code{ros})} \\
+\code{--bind} & indirizzo su cui ascoltare (\pred{0.0.0.0}) \\
+\code{--frame-id} & frame dei messaggi (\textbf{\code{camera_color_optical_frame}}) \\
+\code{--color-topic}, \code{--depth-topic}, \code{--camera-info-topic}, \code{--depth-info-topic} & nomi dei topic (quelli di \code{realsense2_camera}) \\
+\code{--port} & porta di ascolto (\pred{50551}) \\
+\bottomrule
+\end{longtable}
+
+\begin{perche}
+\begin{itemize}
+  \item \textbf{TCP e non ROS su Windows}: ROS~2 non è installato su Windows e non serve. Su \code{localhost} TCP porta
+        circa 600~MB/s, molto più dei 14~MB/s di un flusso 640x480 a 15~fps; ritardo misurato 15--18~ms.
+  \item \textbf{Nessuna compressione}: la profondità deve arrivare esatta, al millimetro; JPEG o PNG costerebbero CPU e ritardo.
+  \item \textbf{Ordine di avvio libero}: il mittente riprova finché il ricevitore non c'è e si ricollega se cade. Se la camera si
+        scollega, il mittente \textbf{aspetta che torni} (riprova ogni 2~s) e riparte da solo.
+  \item \textbf{Istante dei messaggi = arrivo nel container}: colore e profondità hanno lo stesso istante (scarto zero) e la TF della
+        flangia si legge con l'orologio di ROS, che è quello del container, non quello di Windows.
+  \item \textbf{Il ponte non pubblica la TF della camera}: viene dalla calibrazione mano-occhio (§\ref{sec:tf}).
+\end{itemize}
+\end{perche}
+
+% ------------------------------------------------------------------------------------------------
+\subsection{ROS 2 e DDS: come si parlano i nodi}\label{sec:dds}
+
+ROS~2 non ha un server centrale: ogni nodo è un \emph{partecipante} DDS che scopre gli altri e scambia i messaggi direttamente.
+Il progetto usa \textbf{Fast DDS} (l'implementazione predefinita di Humble) con il profilo del kit
+\code{third_party/medrob_iiwa_kit/config/fastdds_local_large_images.xml}, caricato da \code{robot_env.sh} tramite
+\code{FASTRTPS_DEFAULT_PROFILES_FILE}.
+
+\begin{longtable}{@{}P{4.3cm}P{11.7cm}@{}}
+\toprule
+\textbf{Impostazione} & \textbf{Valore e perché} \\ \midrule\endhead
+Trasporto \code{shm_large} & \textbf{memoria condivisa} con segmenti da \textbf{16~MB} (\code{segment_size}, \code{maxMessageSize}). I
+segmenti predefiniti (512~KB) sono più piccoli di un fotogramma: le immagini ripiegavano su UDP, dove i lettori ``best effort''
+perdono fotogrammi interi. \\
+Trasporto \code{udp_loopback} & UDP solo su \code{127.0.0.1}: niente traffico DDS sulla rete del laboratorio. \\
+\code{useBuiltinTransports=false} & solo i due trasporti qui sopra. \\
+\code{ROS_LOCALHOST_ONLY=0} & deve restare 0: con 1 ROS sostituirebbe i trasporti del profilo. \\
+\code{ROS_DOMAIN_ID} & \pred{30} per il robot reale (driver, camera, pipeline); \textbf{87} per il twin PyBullet del mirror. Domini
+diversi non si vedono: il twin non può comandare il robot per sbaglio. \\
+\code{/dev/shm} & almeno 256~MB liberi: 16~MB per ogni processo ROS. Per questo il container va creato con \code{--ipc} \code{host}. \\
+QoS delle immagini & ``sensor data'' (\code{qos_profile_sensor_data}: best effort, coda corta): meglio perdere un fotogramma che
+accumulare ritardo. \\
+\bottomrule
+\end{longtable}
+
+\begin{attenzione}[: il sintomo della memoria condivisa piena]
+Il driver stampa \code{COMMANDING_ACTIVE} ma \code{/lbr/joint_states} non arriva; nel log \code{process} \code{has} \code{died} per gli spawner
+di \code{joint_state_broadcaster} e \code{lbr_joint_position_command_controller}; errori rossi \code{RTPS_TRANSPORT_SHM}.
+Rimedio: container creato da \code{docker_shell.sh} (\code{--ipc} \code{host}); \code{check_robot.sh} e \code{check_camera.sh} hanno la riga
+``DDS: memoria condivisa''.
+\end{attenzione}
+
+% ------------------------------------------------------------------------------------------------
+\subsection{FRI su UDP 30200: il robot}\label{sec:fri}
+
+\textbf{FRI} (Fast Robot Interface, versione \textbf{1.16}) è il protocollo tempo reale di KUKA. Sul controller gira l'applicazione
+Java \textbf{LBRServer}, lanciata dalla smartPAD; sul PC gira il driver \code{lbr_fri_ros2} di lbr-stack, che usa la libreria
+client FRI di KUKA (ramo \code{fri-1.16}).
+
+\begin{center}
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  b/.style={draw=#1,fill=#1!10,rounded corners=2pt,minimum height=14mm,align=center,thick,minimum width=27mm},
+  ar/.style={-{Stealth[length=2mm]},thick},
+  t/.style={font=\ttfamily\scriptsize,align=center}]
+  \node[b=cCont] (prog) at (0,0) {pipeline,\\\texttt{move\_demo}\\(nodi ROS 2)};
+  \node[b=cCont] (drv) at (7.0,0) {driver \texttt{lbr\_fri\_ros2}\\\texttt{ros2\_control\_node}};
+  \node[b=cPad] (ctl) at (13.4,0) {controller KUKA\\LBRServer};
+  \draw[ar] ([yshift=3mm]prog.east) -- node[t,above=1pt]{/lbr/command/joint\_position} ([yshift=3mm]drv.west);
+  \draw[ar] ([yshift=-3mm]drv.west) -- node[t,below=1pt]{/lbr/joint\_states\\/lbr/state, /tf} ([yshift=-3mm]prog.east);
+  \draw[ar] ([yshift=3mm]drv.east) -- node[t,above=1pt]{comando ogni 10 ms} ([yshift=3mm]ctl.west);
+  \draw[ar] ([yshift=-3mm]ctl.west) -- node[t,below=1pt]{stato ogni 10 ms} ([yshift=-3mm]drv.east);
+  \node[t,text=cPad] at ($(drv.east)!0.5!(ctl.west)$) {UDP 30200};
+  \node[t,text=cCont] at ($(prog.east)!0.5!(drv.west)$) {DDS, dominio 30};
+\end{tikzpicture}
+\end{center}
+
+A ogni ciclo il controller manda al PC lo stato del robot (giunti misurati, coppie, stato della sessione, modalità) e il driver
+\textbf{deve} rispondere entro il ciclo con il comando successivo. Se le risposte non arrivano, la qualità della connessione
+non sale a GOOD e la sessione non si apre.
+
+\begin{longtable}{@{}P{3.6cm}P{4.3cm}P{8.1cm}@{}}
+\toprule
+\textbf{Cosa} & \textbf{Valore} & \textbf{Perché} \\ \midrule\endhead
+Cavo & Ethernet nella porta \textbf{X66} del controller & è la porta riservata a FRI; il KUKA \textbf{non} ha una porta USB di comando \\
+Indirizzi & controller \textbf{192.168.10.10}, PC \textbf{192.168.10.11/24}, nessun gateway & il controller manda i pacchetti solo all'IP scritto nel dialogo di LBRServer \\
+Ciclo & \textbf{10~ms}, ReceiveMultiplier 1 & il ciclo di lbr-stack e del kit: comandi a 100~Hz \\
+Dialoghi di LBRServer & \textbf{10} · \textbf{192.168.10.11} · \textbf{\code{POSITION_CONTROL}} · \textbf{POSITION} & periodo, IP del PC, modo di controllo, modo di comando \\
+Versione & driver FRI \textbf{1.16} = controller & 1.15 e 1.16 non si parlano; \code{check_robot.sh} legge la versione da \code{lbr_system_config.yaml} \\
+Software & \code{lbr_fri_ros2_stack} tag \code{humble-v2.2.3}, \code{fri} ramo 1.16 & commit fissati in \code{ros2/workspace.repos} \\
+\bottomrule
+\end{longtable}
+
+\begin{perche}[: niente ponti in mezzo a FRI]
+FRI è tempo reale: ogni 10~ms serve una risposta. Per questo la scheda con 192.168.10.11 deve essere \textbf{nella rete del driver},
+cioè della macchina che ospita il container (\code{--network} \code{host}), senza traduzioni di indirizzi. Una sola macchina alla volta
+può avere 192.168.10.11 sulla rete del robot. La configurazione si fa una volta sola per PC.
+\end{perche}
+
+\begin{confL}
+IP fisso sulla scheda Ethernet collegata alla X66, senza gateway (Internet resta sul Wi-Fi):
+\begin{cmd}{cHost}
+sudo nmcli con add type ethernet ifname <scheda> con-name kuka-fri \
+     ipv4.method manual ipv4.addresses 192.168.10.11/24
+sudo nmcli con up kuka-fri
+ping -c 3 192.168.10.10
+# solo se il firewall ufw e' attivo:
+sudo ufw allow in from 192.168.10.10 to any port 30200 proto udp
+\end{cmd}
+Lo stesso lo fa \code{bash} \code{third_party/medrob_iiwa_kit/scripts/setup_network.sh} (trova la scheda, imposta l'IP, prova il ping).
+\end{confL}
+
+\begin{confW}
+Con la rete NAT predefinita della WSL l'IP sta solo su Windows e i pacchetti del controller si fermano lì: il driver non li
+riceve mai (``Timeout before FRI connection quality reached GOOD''). La soluzione in uso è la \textbf{rete mirrored}: la WSL vede le
+stesse schede di Windows; IP fisso sulla scheda Ethernet integrata; firewall di Hyper-V aperto per UDP 30200.
+\begin{cmd}{cWin}
+# C:\Users\<utente>\.wslconfig
+[wsl2]
+networkingMode=mirrored
+\end{cmd}
+\begin{cmd}{cWin}
+# PowerShell da amministratore
+wsl --shutdown
+Set-NetIPInterface -InterfaceAlias Ethernet -Dhcp Disabled
+New-NetIPAddress -InterfaceAlias Ethernet -IPAddress 192.168.10.11 -PrefixLength 24
+Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -DefaultInboundAction Allow
+New-NetFirewallRule -DisplayName "KUKA FRI UDP 30200" -Direction Inbound -Protocol UDP -LocalPort 30200 -RemoteAddress 192.168.10.10 -Action Allow -Profile Any
+# a casa, per tornare a DHCP sulla stessa scheda:
+Set-NetIPInterface -InterfaceAlias Ethernet -Dhcp Enabled
+\end{cmd}
+Alternativa (non in uso): un adattatore USB-Ethernet passato alla WSL con \code{usbipd} (chip ASIX o CDC-ECM/NCM; non Realtek
+RTL8152/8153), con l'IP assegnato nella WSL.
+\end{confW}
+
+% ------------------------------------------------------------------------------------------------
+\subsection{HTTP 11434: Ollama e Qwen}\label{sec:ollama}
+
+\begin{longtable}{@{}P{3cm}P{13cm}@{}}
+\toprule
+\textbf{Chiamata} & \textbf{Uso} \\ \midrule\endhead
+\code{POST} \code{/v1/chat/completions} & stadio \code{plan}: API compatibile OpenAI; la risposta è un JSON con strumento e vassoi \\
+\code{POST} \code{/api/chat} & stadio \code{refine}: API nativa con \code{format} = \textbf{schema JSON} (risposta sempre ben formata), \code{think}, immagine in base64 \\
+\code{GET} \code{/api/tags} & controlli: elenco dei modelli installati \\
+\bottomrule
+\end{longtable}
+
+\textbf{Come la pipeline trova Ollama}, in ordine: \code{--ollama-url} $\rightarrow$ variabile \code{OLLAMA_HOST} $\rightarrow$
+\code{localhost} $\rightarrow$ \code{127.0.0.1} $\rightarrow$ \code{172.19.128.1}. Il primo che risponde vince. In tutte e due le
+configurazioni Ollama risponde su \code{127.0.0.1:11434} e il container (rete \code{host}) lo trova lì.
+
+\begin{confL}
+Si usa l'Ollama ``del progetto'' (\code{.local/ollama/}, binario e modelli nella cartella del progetto, nessuna installazione di sistema):
+\begin{cmd}{cHost}
+bash scripts/run_ollama.sh        # terminale dedicato; risponde su 127.0.0.1:11434
+\end{cmd}
+Le variabili che imposta: \code{OLLAMA_KEEP_ALIVE=0} (Qwen libera la RAM subito dopo la risposta, prima che SAM~3 carichi i suoi pesi);
+\code{OLLAMA_MAX_LOADED_MODELS=1} e \code{OLLAMA_NUM_PARALLEL=1} (un modello e una richiesta alla volta, memoria prevedibile);
+\code{CUDA_VISIBLE_DEVICES=-1} (Ollama sulla CPU, la GPU resta libera); \code{OLLAMA_HOST=127.0.0.1:11434} (il servizio non è
+esposto sulla rete del laboratorio).
+\end{confL}
+
+\begin{confW}
+Si usa \textbf{Ollama per Windows}, acceso dal menu Start. Con la rete mirrored il suo \code{127.0.0.1} è lo stesso della WSL e del
+container. Con la rete NAT invece Windows si raggiunge a \code{172.19.128.1} (si legge con \code{ip} \code{route} nella WSL) e Ollama va
+aperto con la variabile di Windows \code{OLLAMA_HOST=0.0.0.0}, perché altrimenti ascolta solo su \code{127.0.0.1}.
+\end{confW}
+
+% ------------------------------------------------------------------------------------------------
+\subsection{ZeroMQ 5556 e tunnel SSH: GraspGen}\label{sec:zmq}
+
+Il server GraspGen gira sul \GPU\ nel container \code{ros2project-graspgen} (CUDA 12.1, torch 2.1.0) e ascolta solo su
+\code{127.0.0.1:5556}. La pipeline usa il \textbf{client ufficiale} di GraspGen (\code{grasp_gen/serving/zmq_client.py}), caricato da
+\code{pipeline/graspgen/client.py}.
+
+\begin{enumerate}
+  \item Socket ZeroMQ \textbf{REQ} verso \code{tcp://127.0.0.1:5556}; messaggi serializzati con \textbf{msgpack} (+ \code{msgpack_numpy}
+        per gli array).
+  \item Prima richiesta \texttt{\{"action": "metadata"\}}: il server dichiara pinza, modello (\code{diffusion-discriminator}), file di
+        configurazione del checkpoint e le impronte dei pesi. \code{pipeline/graspgen/backend.py} li controlla \textbf{prima} di
+        mandare la nuvola.
+  \item Poi \texttt{\{"action": "infer", ...\}} con la nuvola centrata e i parametri di \code{config/graspgen.yaml}; la risposta sono pose
+        $4\times4$ della pinza e punteggi.
+  \item Timeout di \pred{60000~ms} per ciascuna richiesta, senza nuovi tentativi: un errore ferma lo stadio con un messaggio chiaro.
+\end{enumerate}
+
+\begin{cmd}{cGPU}
+docker start ros2project-graspgen            # se il container esiste ed e' fermo
+bash scripts/graspgen_demos.sh server        # oppure il server in primo piano, con i controlli di integrita'
+\end{cmd}
+Il tunnel si apre in un terminale dedicato \textbf{fuori dal container}, dove ci sono le chiavi SSH:
+\begin{confL}
+\begin{cmd}{cHost}
+ssh -N -L 5556:127.0.0.1:5556 <utente>@<pc-gpu>     # 5556 qui = 5556 sul PC GPU
+\end{cmd}
+\end{confL}
+\begin{confW}
+\begin{cmd}{cWSL}
+ssh -N -L 5556:127.0.0.1:5556 <utente>@<pc-gpu>     # 5556 qui = 5556 sul PC GPU
+\end{cmd}
+\end{confW}
+
+\begin{perche}
+Il server non è esposto sulla rete: ci si arriva solo dal PC stesso o con il tunnel SSH, che cifra e autentica. La pipeline vede
+sempre \code{127.0.0.1:5556}, ovunque giri davvero il server.
+\end{perche}
+
+% ------------------------------------------------------------------------------------------------
+\subsection{TF: dove sta ogni cosa}\label{sec:tf}
+
+\begin{center}
+\begin{tikzpicture}[font=\ttfamily\scriptsize,
+  f/.style={draw=#1,fill=#1!10,rounded corners=2pt,minimum height=6mm,thick},
+  ar/.style={-{Stealth[length=2mm]},thick},
+  w/.style={font=\sffamily\scriptsize,text=black!70,align=center,fill=white,inner sep=1pt}]
+  \node[f=cPad] (b) at (0,0) {lbr\_link\_0};
+  \node[f=cPad] (l) at (6,1.3) {lbr\_link\_1 ... lbr\_link\_7};
+  \node[f=cPad] (ee) at (11.2,1.3) {lbr\_link\_ee (flangia)};
+  \node[f=cCam] (c) at (6,-1.3) {camera\_link};
+  \node[f=cCam] (o) at (11.2,-1.3) {camera\_color\_optical\_frame};
+  \draw[ar] (b.north) |- node[w,pos=0.6,above=2pt]{robot\_state\_publisher (giunti misurati)} (l.west);
+  \draw[ar] (l) -- (ee);
+  \draw[ar] (b.south) |- node[w,pos=0.62,above=2pt]{TF statica: mano-occhio} (c.west);
+  \draw[ar] (c) -- node[w,above=2pt]{realsense2\_camera} (o);
+  \draw[ar,dashed] ([xshift=-4mm]b.south) |- ++(0,-2.4) -| node[w,pos=0.25,below=2pt]{configurazione Windows: TF statica \emph{ottica} (il ponte non pubblica camera\_link)} (o.south);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \code{lbr_link_0} $\rightarrow$ \code{lbr_link_ee}: la pubblica \code{robot_state_publisher} del driver su \code{/tf}, dai giunti
+        misurati. \textbf{Solo con la sessione FRI attiva} (vedi §\ref{sec:modalita}).
+  \item \code{lbr_link_0} $\rightarrow$ camera: è il risultato della \textbf{calibrazione mano-occhio}, pubblicato come TF statica con
+        \code{ros2} \code{run} \code{tf2_ros} \code{static_transform_publisher} in un terminale dedicato. \code{scripts/import_lab_calibration.py} stampa i due
+        comandi: \cfgL\ \code{publish_tf_command} (verso \code{camera_link}: \code{realsense2_camera} aggiunge da sé il frame ottico);
+        \cfgW\ \code{publish_tf_command_optical} (direttamente verso \code{camera_color_optical_frame}, perché il ponte non pubblica
+        \code{camera_link}).
+  \item La pipeline vuole il \textbf{frame ottico} (x a destra, y in basso, z in avanti), non \code{camera_link}.
+\end{itemize}
+
+% =============================================================================================== 4
+\section{I nodi e i topic ROS 2}
+
+\subsection{Nodi}
+
+\begin{longtable}{@{}P{4.4cm}P{4.6cm}P{7cm}@{}}
+\toprule
+\textbf{Nodo} & \textbf{Lanciato da} & \textbf{Ruolo} \\ \midrule\endhead
+\code{/lbr/controller_manager} & \code{ros2_control_node} di \code{hardware.launch.py} & driver FRI (interfaccia hardware \code{lbr_fri_ros2}) e gestore dei controller \\
+\code{joint_state_broadcaster} & spawner del launch & controller: pubblica \code{/lbr/joint_states} \\
+\code{lbr_state_broadcaster} & spawner del launch (solo hardware vero, non \code{mock.launch.py}) & controller: pubblica \code{/lbr/state} \\
+\code{lbr_joint_position_command_controller} & spawner, scelto con \code{ctrl:=} & controller: riceve \code{/lbr/command/joint_position} e lo passa a FRI \\
+\code{/lbr/robot_state_publisher} & \code{hardware.launch.py} & TF dei link del robot dai giunti \\
+\code{realsense_bridge} & \code{scripts/realsense_bridge.py} \code{ros} & ricevitore del ponte: pubblica i topic della camera \\
+\code{static_transform_publisher} & comando stampato da \code{import_lab_calibration.py} & TF della calibrazione mano-occhio \\
+\code{pipeline_real_capture} & stadio \code{capture} (\code{pipeline/real/ros_camera.py}) & legge un fotogramma RGB-D sincronizzato e la TF, poi si chiude \\
+\code{pipeline_fri_stream} & stadio \code{robot} (\code{pipeline/real/fri_stream.py}) & invia il percorso validato \\
+\code{pipeline_checks} & \code{scripts/check_*.sh} & legge i topic per i controlli, non pubblica nulla \\
+\code{calibrate_hand_eye} & \code{scripts/calibrate_hand_eye.py} \code{collect} & legge immagini e TF per la mano-occhio del progetto \\
+nodi del kit & \code{move_demo.py}, \code{sim_to_real_mirror}, \code{mirror_view}, \code{cartesian_jog} & programmi del laboratorio che muovono il robot \\
+\bottomrule
+\end{longtable}
+
+\subsection{Topic}
+
+\begin{longtable}{@{}P{4.6cm}P{3.6cm}P{3.6cm}P{4.2cm}@{}}
+\toprule
+\textbf{Topic} & \textbf{Tipo} & \textbf{Chi pubblica} & \textbf{Chi legge} \\ \midrule\endhead
+\code{/camera/color/image_raw} & \code{sensor_msgs/Image}, \code{bgr8} & ponte o \code{realsense2_camera} & cattura, controlli, mano-occhio \\
+\code{/camera/aligned_depth_to_color/image_raw} & \code{Image}, \code{16UC1} (mm) o \code{32FC1} (m) & idem & cattura, controlli \\
+\code{/camera/color/camera_info} & \code{sensor_msgs/CameraInfo} & idem & cattura, controlli \\
+\code{/lbr/joint_states} & \code{sensor_msgs/JointState}, \code{lbr_A1}…\code{lbr_A7}, 100~Hz & \code{joint_state_broadcaster} & \code{robot_state_publisher}, \code{fri_stream}, controlli, kit \\
+\code{/lbr/state} & \code{lbr_fri_idl/LBRState} & \code{lbr_state_broadcaster} & \code{fri_stream}, controlli, kit \\
+\code{/lbr/command/joint_position} & \code{lbr_fri_idl/LBRJointPositionCommand} & \code{fri_stream}, \code{move_demo}, mirror & \code{lbr_joint_position_command_controller} \\
+\code{/tf}, \code{/tf_static} & \code{tf2_msgs/TFMessage} & \code{robot_state_publisher}, \code{static_transform_publisher}, \code{realsense2_camera} & cattura, mano-occhio \\
+\code{/lbr/robot_description} & URDF & \code{robot_state_publisher} & controller, finestre del kit \\
+\code{/mirror/status}, servizi \code{/mirror/arm|align|hold} & JSON, \code{std_srvs} & \code{sim_to_real_mirror} & finestra del mirror \\
+\bottomrule
+\end{longtable}
+
+I campi di \code{/lbr/state} usati dalla pipeline:
+
+\begin{longtable}{@{}P{3.4cm}P{12.6cm}@{}}
+\toprule
+\textbf{Campo} & \textbf{Valori} \\ \midrule\endhead
+\code{session_state} & 0 IDLE · 1 MONITORING\_WAIT · 2 MONITORING\_READY · 3 COMMANDING\_WAIT · \textbf{4 COMMANDING\_ACTIVE} (il robot accetta comandi) \\
+\code{operation_mode} & \textbf{0 T1} · 1 T2 · \textbf{2 AUT} \\
+\bottomrule
+\end{longtable}
+
+\begin{cmd}{cCont}
+ros2 topic list                          # quali topic esistono nel dominio 30
+ros2 topic hz /lbr/joint_states          # ~100 Hz con la sessione attiva
+ros2 topic echo --once /lbr/state        # session_state: 4 = COMMANDING_ACTIVE
+ros2 control list_controllers -c /lbr/controller_manager   # tutti "active"?
+ros2 run tf2_ros tf2_echo lbr_link_0 camera_color_optical_frame   # la TF della calibrazione c'e'?
+\end{cmd}
+
+% =============================================================================================== 5
+\section{Il robot: modalità, avvio e sicurezza}
+
+\subsection{Modalità T1, T2, AUT}\label{sec:modalita}
+
+Il driver pubblica \code{/lbr/joint_states} e la TF della flangia \textbf{solo con la sessione FRI in COMMANDING\_ACTIVE}.
+\begin{itemize}
+  \item \textbf{T1} (manuale ridotta): la sessione è attiva solo finché \textbf{consenso e Start sono premuti}. Rilasciarli ferma tutto:
+        è il modo sicuro di fermarsi. Anche i programmi che \emph{leggono} soltanto (controlli, cattura, mano-occhio) vogliono i tasti premuti.
+  \item \textbf{AUT} (automatico): Start una volta, poi la sessione resta attiva \textbf{senza nessuno sui tasti}. Nessuno a portata del
+        braccio, arresto di emergenza in mano. I programmi che muovono il robot chiedono un consenso esplicito.
+  \item \textbf{T2}: manuale ad alta velocità, \textbf{non usata}; lo stadio \code{robot} la tratta come T1.
+\end{itemize}
+
+\begin{longtable}{@{}P{4.6cm}P{3cm}P{3.8cm}P{4.6cm}@{}}
+\toprule
+\textbf{Programma} & \textbf{Col robot} & \textbf{In T1} & \textbf{In AUT} \\ \midrule\endhead
+\code{scripts/check_robot.sh} & legge & tasti premuti durante il controllo (2~s) & funziona, WARN ``modalità AUT'' \\
+\code{run_pipeline_real.py} \code{--source} \code{ros2} & legge la TF alla cattura & tasti premuti durante la cattura & funziona \\
+\code{run_pipeline_real.py} \code{--execute-robot}, \code{fri_stream} & \textbf{muove} & scrivere \code{MOVE}, tasti premuti fino a ``done'' & rifiuta senza \code{--robot-aut} / \code{--aut}; con l'opzione \code{MOVE} + 3~s \\
+\code{move_demo.py} (kit) & \textbf{muove} & ok; \code{--yes} salta la domanda & rifiuta senza \code{--aut}; con l'opzione \code{y} + 3~s \\
+mirror (\code{robot_tmux.sh}) & \textbf{muove} quando armato & tasti premuti & Start, poi si arma con \code{Space} \\
+\code{cartesian_jog} (kit) & \textbf{muove} & tasti premuti & chiede conferma \\
+toolkit di calibrazione & \textbf{muove} sulle pose & tasti premuti & \code{--aut}: \code{y} + 3~s a ogni movimento \\
+\bottomrule
+\end{longtable}
+
+\subsection{Avvio: sempre driver prima, LBRServer dopo}
+
+\begin{enumerate}
+  \item Fuori dal container (\HOST\ in \cfgL, \WSL\ in \cfgW): \code{python3} \code{scripts/check_connections.py} \code{robot}, poi \code{ping} \code{192.168.10.10}.
+  \item \CONT: \code{source} \code{scripts/robot_env.sh}, poi il driver:
+\begin{cmd}{cCont}
+ros2 launch lbr_bringup hardware.launch.py ctrl:=lbr_joint_position_command_controller model:=iiwa7
+\end{cmd}
+        Stampa \code{Awaiting} \code{robot} \code{heartbeat} finché LBRServer non parte.
+  \item \PAD: Applicazioni $\rightarrow$ \textbf{LBRServer}. Nei dialoghi:\newline \textbf{10} · \textbf{192.168.10.11} ·
+        \textbf{POSITION\_CONTROL} · \textbf{POSITION}.\newline T1: consenso + Start tenuti; AUT: Start una volta.
+  \item \CONT: \code{bash} \code{scripts/check_robot.sh}.
+\end{enumerate}
+
+\begin{attenzione}[: la regola d'oro]
+Quando LBRServer si ferma (fine prova, errore, consenso rilasciato in T1, riavvio della smartPAD) il driver \textbf{non} esce: resta
+nello stato vecchio. Prima di riavviare LBRServer: \textbf{Ctrl-C sul driver, di nuovo \code{ros2} \code{launch} \code{…}, poi LBRServer.} Un solo
+driver alla volta (porta 30200 occupata = un altro driver acceso).
+\end{attenzione}
+
+\subsection{Lo stadio \texttt{robot}: le regole di \texttt{fri\_stream.py}}
+
+\begin{center}
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  b/.style={draw=#1,fill=#1!10,rounded corners=2pt,minimum height=8mm,align=center,thick,text width=24mm},
+  ar/.style={-{Stealth[length=2mm]},thick}]
+  \node[b=cGPU] (npz) {percorso validato\\\texttt{.npz}, 240 Hz, 9 fasi};
+  \node[b=cCont,right=6mm of npz] (rs) {ricampionato\\a 100 Hz, rallentato\\a $\le$ 0,2 rad/s};
+  \node[b=cCont,right=6mm of rs] (g) {a ogni passo\\\texttt{guard}: posso\\continuare?};
+  \node[b=cPad,right=6mm of g] (c) {\texttt{/lbr/command/}\\\texttt{joint\_position}};
+  \draw[ar] (npz) -- (rs); \draw[ar] (rs) -- (g); \draw[ar] (g) -- node[above]{sì} (c);
+  \node[b=cPad,below=6mm of g] (stop) {STOP: non invia\\più nulla, il robot\\resta fermo};
+  \draw[ar] (g) -- node[right]{no} (stop);
+\end{tikzpicture}
+\end{center}
+
+\begin{longtable}{@{}P{5cm}P{11cm}@{}}
+\toprule
+\textbf{Regola} & \textbf{Valore e perché} \\ \midrule\endhead
+Partenza dalla posa \textbf{misurata} & il controller tiene l'ultimo comando ricevuto, anche di un programma precedente: si parte da dove il robot è davvero \\
+Distanza dall'inizio del percorso & $\le$ \pred{0,03~rad}: si parte subito · $\le$ \pred{0,35~rad}: avvicinamento automatico con profilo a coseno · oltre: \textbf{rifiuta} (avvicinare il robot alla posa di casa in T1) \\
+Posa di casa (inizio della simulazione) & \code{config/robot.yaml}: \code{[0;} \code{0,35;} \code{0;} \code{-1,3;} \code{0;} \code{1,0;} \code{0]} rad = 0°, 20°, 0°, -74,5°, 0°, 57,3°, 0° \\
+Velocità & \pred{0,2~rad/s} per giunto (\code{--vmax}, massimo 0,3): il percorso si rallenta tutto insieme, la geometria validata non cambia \\
+Limiti dei giunti & ogni punto almeno \textbf{10°} dentro i limiti dell'iiwa 7 R800 (170, 120, 170, 120, 170, 120, 175°) \\
+Conferma & scrivere \code{MOVE} (non esiste \code{--yes}): nessun movimento per un Invio dato per abitudine \\
+AUT & serve \code{--aut} (\code{--robot-aut} nella pipeline), poi \code{MOVE} e un conto alla rovescia di 3~s; se nel frattempo stato o posa cambiano, non parte \\
+Pinza & il robot si ferma dopo \emph{Avvicinamento} (aprire), \emph{Chiusura pinza} (chiudere), \emph{Apertura pinza} (aprire) e aspetta Invio \\
+\textbf{Si ferma se} & i giunti non arrivano da più di \textbf{0,25~s} · \code{/lbr/state} smette di arrivare (se c'era alla partenza) · la sessione esce da COMMANDING\_ACTIVE · cambia la modalità · comando e misura differiscono di più di \textbf{0,08~rad} · Ctrl-C \\
+Senza \code{/lbr/state} & \textbf{rifiuta}: sessione e modalità non si possono controllare. Solo sull'hardware finto (\code{mock.launch.py}) si aggiunge \code{--mock-hardware} \\
+Log & CSV con comando e misura di ogni passo, \code{real_robot_execute_<data>.csv} \\
+\bottomrule
+\end{longtable}
+
+\begin{attenzione}[: la prima prova]
+\textbf{T1}, \code{--robot-vmax} \code{0.1}, una persona sull'arresto di emergenza, pinza scarica. La validazione è solo PyBullet: tavolo,
+vassoi e auto-collisioni \textbf{nominali}. Persone, cavi e camera non sono nel modello.
+\end{attenzione}
+
+% =============================================================================================== 6
+\section{La pipeline, opzione per opzione}\label{sec:pipeline}
+
+\subsection{Il comando completo}
+
+\begin{cmd}{cCont}
+calib_args=(
+  --source ros2 --world-frame lbr_link_0                       # camera dal vivo; base del robot come riferimento
+  --intrinsics-yaml data/calibration/camera_intrinsics.yaml    # intrinseche misurate
+  --handeye-yaml data/calibration/handeye_result.yaml          # mano-occhio verificata
+)
+python3 -m pipeline.real.preflight "${calib_args[@]}"         # controllo prima della prova: non muove nulla
+
+run_args=(
+  --llm-model qwen3.5:4b --llm-timeout 90 --require-llm        # Qwen per piano e revisione
+  --sam3-model data/external/sam3-prepared                     # pesi di SAM 3 dalla cartella del progetto
+  --instruction "Passami le forbici dal vassoio 2 al vassoio 1"
+  --grasp-backend graspgen --stop-after grasp                  # prese da GraspGen, poi si ferma (robot fermo)
+  --out-dir "data/outputs/lab_$(date +%Y%m%d_%H%M%S)"          # una cartella nuova per ogni prova
+)
+python3 run_pipeline_real.py "${calib_args[@]}" "${run_args[@]}"
+\end{cmd}
+
+\begin{nota}[: perché gli array]
+In bash un commento dopo una \texttt{\textbackslash} di fine riga spezza il comando. Negli array i commenti sono innocui.
+\end{nota}
+
+Per arrivare al movimento, sulla stessa \code{--out-dir}:
+\begin{cmd}{cCont}
+python3 run_pipeline_real.py ... --simulate-deposit                                   # percorso completo in PyBullet
+python3 run_pipeline_real.py ... --simulate-deposit --from-stage robot --execute-robot --robot-dry-run   # il piano, niente moto
+python3 run_pipeline_real.py ... --simulate-deposit --from-stage robot --execute-robot --robot-vmax 0.1  # T1, MOVE
+\end{cmd}
+
+\subsection{Tutte le opzioni di \texttt{run\_pipeline\_real.py}}
+
+\begin{longtable}{@{}P{4.6cm}P{11.4cm}@{}}
+\toprule
+\textbf{Opzione} & \textbf{Significato (predefinito)} \\ \midrule\endhead
+\multicolumn{2}{@{}l}{\textbf{Piano e Qwen}} \\
+\code{--instruction} & la frase dell'operatore \\
+\code{--llm-model} & modello Ollama per piano \textbf{e} revisione (piano \pred{qwen2.5:3b}, revisione \pred{qwen3.5:9b}: passarlo sempre) \\
+\code{--require-llm} & niente ripiego sul parser a parole chiave (obbligatorio con \code{--simulate-deposit}) \\
+\code{--llm-timeout} & secondi di attesa del piano (\pred{12}; in laboratorio 90: un modello ``freddo'' impiega 15--60~s) \\
+\code{--ollama-url} & URL di Ollama (\pred{automatico}) \\
+\code{--expected-keyword} & rifiuta un piano con un altro strumento \\
+\multicolumn{2}{@{}l}{\textbf{Sorgente e calibrazione}} \\
+\code{--source} & \code{file} · \code{clip} (registrazione) · \code{ros2} (dal vivo) \\
+\code{--world-frame}, \code{--ee-frame} & frame della base e della flangia per la TF \\
+\code{--intrinsics-yaml}, \code{--handeye-yaml} & calibrazione misurata: la cattura la confronta con \code{CameraInfo} e TF e rifiuta se non coincidono \\
+\code{--image}, \code{--depth}, \code{--intrinsics} & sorgente da file (prove senza camera) \\
+\multicolumn{2}{@{}l}{\textbf{SAM 3 e revisione}} \\
+\code{--sam3-model} & \pred{facebook/sam3} dalla cache; in laboratorio \code{data/external/sam3-prepared} \\
+\code{--sam3-device} & \pred{cpu} · \code{cuda} \\
+\code{--min-confidence} & soglia di SAM~3 (\pred{0,30}) \\
+\code{--no-refine} & salta la revisione: GraspGen riceve tutta la maschera, lama compresa \\
+\code{--refine-model}, \code{--refine-votes} (\pred{2}), \code{--refine-no-image}, \code{--refine-thinking}, \code{--refine-timeout} (\pred{180~s}), \code{--refine-rules} & revisione con Qwen \\
+\multicolumn{2}{@{}l}{\textbf{Prese e simulazione}} \\
+\code{--grasp-backend} & \code{graspgen} (nella pipeline reale) · \code{pca} \\
+\code{--graspgen-host}, \code{--graspgen-port}, \code{--graspgen-timeout-ms}, \code{--graspgen-config} & server GraspGen \\
+\code{--simulate-deposit} & simula tutto il pick-and-place in PyBullet (serve allo stadio \code{robot}) \\
+\code{--sim-grasp-attempts} & lotti di prese da chiedere se la simulazione le scarta tutte (\pred{3}, massimo 10) \\
+\code{--sim-omit-return}, \code{--sim-video}, \code{--evidence-video} & senza rientro; video di PyBullet; video delle evidenze (solo clip) \\
+\multicolumn{2}{@{}l}{\textbf{Robot}} \\
+\code{--execute-robot} & aggiunge lo stadio \code{robot} (richiede \code{--simulate-deposit}) \\
+\code{--robot-dry-run} & mostra il piano e i controlli, non muove nulla \\
+\code{--robot-vmax} & velocità massima dei giunti (\pred{0,2~rad/s}, massimo 0,3) \\
+\code{--robot-aut} & consente il movimento in AUT (\code{MOVE} + 3~s) \\
+\code{--robot-mock-hardware} & solo con l'hardware finto di lbr-stack, che non pubblica \code{/lbr/state} \\
+\multicolumn{2}{@{}l}{\textbf{Esecuzione}} \\
+\code{--from-stage}, \code{--stop-after} & riparte da uno stadio / si ferma dopo uno stadio \\
+\code{--out-dir} & cartella della prova (deve essere vuota se si parte dall'inizio) \\
+\code{--config} & scena alternativa a \code{config/surgical_environment.yaml} \\
+\code{-v} & log dettagliato \\
+\bottomrule
+\end{longtable}
+
+\begin{perche}[: i controlli fra gli stadi]
+Ripartendo con \code{--from-stage}, la pipeline ricontrolla che il piano salvato venga da Ollama (se \code{--require-llm}) e che cattura e
+nuvola siano state fatte \textbf{con gli stessi file di calibrazione}; lo stadio \code{refine} verifica di lavorare sulla stessa maschera
+e sulla stessa immagine; lo stadio \code{robot} accetta solo un percorso di una simulazione \textbf{completata}.
+\end{perche}
+
+% =============================================================================================== 7
+\section{La camera e la calibrazione}
+
+\subsection{Avvio della camera}\label{sec:camera-avvio}
+
+\begin{confL}
+\begin{cmd}{cCont}
+# terminale dedicato
+ros2 launch realsense2_camera rs_launch.py camera_namespace:=/ align_depth.enable:=true \
+    rgb_camera.color_profile:=1280x720x15 depth_module.depth_profile:=848x480x15
+\end{cmd}
+\begin{itemize}
+  \item \code{camera_namespace:=/}: senza, il driver (realsense-ros 4) pubblica sotto \code{/camera/camera/...}, mentre la pipeline legge
+        \code{/camera/color/image_raw} (\code{camera_overhead.ros2} in \code{config/surgical_environment.yaml}). Il \code{camera.sh} del
+        toolkit di calibrazione invece pubblica apposta sotto \code{/camera/camera/}, che è quello che leggono i suoi script.
+  \item \code{1280x720x15} e \code{848x480x15}: gli stessi profili della calibrazione (\code{camera.sh}). Le intrinseche dipendono
+        dalla risoluzione: un altro profilo non coincide con la calibrazione.
+\end{itemize}
+\end{confL}
+
+\begin{confW}
+Due terminali dedicati, prima il ricevitore:
+\begin{cmd}{cCont}
+python3 scripts/realsense_bridge.py ros                # ricevitore: pubblica i topic
+\end{cmd}
+\begin{cmd}{cWSL}
+bash scripts/rs_windows.sh scripts/realsense_bridge.py send    # mittente
+\end{cmd}
+\end{confW}
+
+\subsection{La calibrazione in uso}\label{sec:calib-uso}
+
+La procedura \textbf{ufficiale} è il toolkit del laboratorio \code{third_party/iiwa_d456_calibration} (scacchiera 5×7 sulla flangia, lato
+\textbf{21,45~mm}). Il risultato si porta nei file della pipeline con il convertitore, poi si pubblica la TF statica:
+
+\begin{cmd}{cCont}
+python3 scripts/import_lab_calibration.py --handeye config/calibration/lab_cell_20261203.json   # -> data/calibration/*.yaml
+bash scripts/check_calibration.sh
+# in un terminale dedicato, il comando stampato dal convertitore:
+#   configurazione Linux:   publish_tf_command          (lbr_link_0 -> camera_link)
+#   configurazione Windows: publish_tf_command_optical  (lbr_link_0 -> camera_color_optical_frame)
+\end{cmd}
+
+\begin{perche}[: le scelte della calibrazione]
+\begin{itemize}
+  \item \textbf{Camera fissa, scacchiera sulla flangia} (eye-to-hand): il risultato è la posa della camera rispetto alla base.
+  \item \textbf{21,45~mm e non 21}: la scacchiera è stampata il 2\% più grande; con 21~mm l'errore di riproiezione raddoppiava
+        (0,62 contro 0,29~px) e la profondità era sbagliata di 14~mm.
+  \item \textbf{Verifica su pose nuove}: l'unica prova che la calibrazione non si adatti solo ai propri dati. Soglie del progetto:
+        mediana $\le$ 3~mm, massimo $\le$ 6~mm. Senza verifica la pipeline rifiuta la calibrazione.
+  \item Calibrazione del 3/12/2026: camera a x 0,053, y 0,516, z 0,690~m da \code{lbr_link_0}; verifica su 5 pose mediana 0,50~mm.
+        Vale \textbf{finché la camera non viene spostata}.
+\end{itemize}
+\end{perche}
+
+\begin{stato}[: il punto aperto della camera, in tutte e due le configurazioni]
+La calibrazione usa il colore \textbf{1280×720} con le intrinseche di fabbrica, e la cattura calibrata pretende un flusso
+\textbf{rettificato} (distorsione zero, \code{pipeline/real/calibration.py}). Le intrinseche di fabbrica della D456 hanno invece una
+distorsione non nulla, quindi \code{check_camera.sh} dà FAIL su ``coerente con la calibrazione'' e la pipeline calibrata dal vivo si
+ferma alla cattura.
+\begin{itemize}
+  \item \cfgL\ \code{realsense2_camera} a 1280×720 pubblica la distorsione di fabbrica: serve una rettifica (\code{image_proc}).
+  \item \cfgW\ il ponte trasmette 640×480 non rettificato: servono 1280×720 e la rettifica nel ponte (o \code{image_proc}).
+\end{itemize}
+\end{stato}
+
+% =============================================================================================== 8
+% ------------------------------------------------------------------------------------------------
+\subsection{Il toolkit di calibrazione, passo per passo}\label{sec:toolkit}
+
+Il toolkit viene dal repository del laboratorio \code{jackysqing-max/iiwa-d456-calibration} (commit \code{0e15a65}), copiato in
+\code{third_party/iiwa_d456_calibration} senza modifiche. Il montaggio è \textbf{eye-to-hand}: la camera è fissa sopra il tavolo e la
+scacchiera è avvitata sulla flangia. Il robot porta la scacchiera in tante pose; da ogni coppia (posa della flangia dalla TF, posa
+della scacchiera nell'immagine) il toolkit ricava dove sta la camera rispetto alla base.
+
+In \textbf{ogni} terminale della calibrazione (driver, camera e script devono stare nello stesso \code{ROS_DOMAIN_ID}):
+\begin{cmd}{cCont}
+source scripts/robot_env.sh                          # lbr-stack del progetto e dominio 30, come il driver
+source third_party/iiwa_d456_calibration/env.sh      # stesso LBR_WS; profilo DDS per le immagini 1280x720
+cd third_party/iiwa_d456_calibration
+\end{cmd}
+
+\begin{longtable}{@{}P{0.6cm}P{6.6cm}P{1.6cm}P{7.2cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Script e opzioni (predefiniti)} & \textbf{Robot} & \textbf{Cosa fa e cosa scrive} \\ \midrule\endhead
+1 & \code{bash} \code{scripts/camera.sh} \code{[work|usb2]} & no & avvia \code{realsense2_camera} (tabella sotto); topic sotto \code{/camera/camera/} \\
+1 & \code{scripts/camera_check.py}: \code{--seconds} \pred{4}, \code{--out} & no & \code{camera_check.json}: modello, collegamento USB, frequenze, intrinseche di fabbrica, rumore della profondità su una superficie piana \\
+1b & \code{scripts/depth_health.py}: \code{--speed} \pred{2} & no & facoltativo: autocalibrazione Intel della profondità (OCC), \textbf{solo lettura}. Va fermato \code{camera.sh}: la camera la apre un programma alla volta \\
+2 & \code{scripts/intrinsics_check.py}: \code{--board}, \code{--square-mm}, \code{--views} \pred{25}, \code{--images}, \code{--timeout} \pred{600} & no & scacchiera in mano a 0,35--0,6~m, inclinata 20--45°: le intrinseche di fabbrica del colore vanno bene? (\code{report.json}) \\
+3a & \code{scripts/board_view.py}: \code{--board}, \code{--square-mm}, \code{--near} \pred{0.6}, \code{--far} \pred{1.1} (il laboratorio usa 0.4 e 0.8) & no & vista dal vivo mentre si muove il robot con la smartPAD: il riquadro diventa verde quando la posa di partenza è buona \\
+3b & \code{scripts/handeye_collect.py}: \code{--board}, \code{--square-mm}, \code{--intrinsics}, \code{--dry-run}, \code{--resume} \code{DIR}, \code{--aut}, \code{--vmax-joint} \pred{0.2}, \code{--vmax-point} \pred{0.15}, \code{--settle} \pred{1.0}, \code{--frames} \pred{5}, \code{--pivot}, \code{--wait} \pred{120} & \textbf{muove} & pianifica circa 18 pose attorno a quella di partenza (scartando quelle in cui il braccio copre la scacchiera), le raggiunge piano e in ognuna fa 5 foto. Scrive \code{results/handeye_<ora>/}: \code{plan.json}, \code{samples.jsonl}, \code{collect_log.jsonl}, immagini \\
+4 & \code{scripts/handeye_solve.py} \code{DIR}: \code{--square-mm}, \code{--intrinsics}, \code{--install} & no & calcola la calibrazione: \code{solve_<ora>/handeye.json}, \code{summary.txt}, \code{static_tf.sh}; con \code{--install} la copia in \code{config/handeye_current.json} \\
+4b & \code{scripts/square_scan.py} \code{DIR}: \code{--from}, \code{--to}, \code{--step}, \code{--json} & no & stima il lato \textbf{vero} della scacchiera dalla raccolta (così è stato trovato 21,45~mm); non scrive nella cartella \\
+5 & \code{scripts/handeye_verify.py}: \code{--calib} \textbf{\code{config/handeye_current.json}}, \code{--move}, \code{--aut}, \code{--vmax-joint} \pred{0.2}, \code{--vmax-point} \pred{0.15} & \textbf{muove} con \code{--move} & porta la scacchiera in pose \textbf{nuove} e confronta dove la vede la camera con dove la mette la calibrazione: \code{verify.json} (GOOD o no, errori in mm) \\
+6 & \code{scripts/instrument_probe.py}: \code{--calib}, \code{--points} & no & si clicca sull'immagine: ogni punto ha la sua posizione 3D nel frame della camera e della base. Controllo a occhio con gli strumenti \\
+\bottomrule
+\end{longtable}
+
+Comandi del laboratorio, con la scacchiera in uso (5×7 quadrati, lato 21,45~mm, già scritto nel file della scacchiera):
+\begin{cmd}{cCont}
+bash scripts/camera.sh                                                           # terminale dedicato
+python3 scripts/camera_check.py
+python3 scripts/board_view.py --board config/board_chessboard_5x7_21mm.json --near 0.4 --far 0.8
+python3 scripts/handeye_collect.py --board config/board_chessboard_5x7_21mm.json --dry-run   # solo il piano
+python3 scripts/handeye_collect.py --board config/board_chessboard_5x7_21mm.json --aut       # in T1 senza --aut
+python3 scripts/handeye_solve.py results/handeye_<ora> --install
+python3 scripts/handeye_verify.py --move --aut                                   # in T1 senza --aut
+\end{cmd}
+Poi il risultato entra nella pipeline con \code{scripts/import_lab_calibration.py} (§\ref{sec:calib-uso}), passando \code{handeye.json} e
+\code{verify.json}.
+
+\begin{longtable}{@{}P{3.2cm}P{12.8cm}@{}}
+\toprule
+\textbf{\code{camera.sh}} & \textbf{Profili} \\ \midrule\endhead
+(nessuno) & calibrazione: colore \textbf{1280×720 a 15~fps}, profondità 848×480 a 15~fps allineata al colore, preset ``high accuracy'' \\
+\code{work} & come sopra con preset ``high density'' (più punti, per il riordino degli strumenti) \\
+\code{usb2} & camera su USB~2: solo colore 1280×720 (la profondità si blocca su USB~2); basta per la mano-occhio, salta il controllo della profondità \\
+\bottomrule
+\end{longtable}
+
+\begin{perche}[: le regole di sicurezza degli script che muovono il robot]
+\begin{itemize}
+  \item \code{calib/safety.py} legge \code{operation_mode} da \code{/lbr/state}. In \textbf{T1} il robot si muove solo coi tasti premuti:
+        lasciarli è lo stop. In \textbf{AUT} gli script si rifiutano senza \code{--aut}; con \code{--aut} chiedono \code{y} e contano 3~s
+        prima di \textbf{ogni} movimento.
+  \item Velocità basse (\pred{0,2}~rad/s ai giunti, \pred{0,15}~m/s ai punti del braccio) e una pausa (\pred{1~s}) prima delle foto:
+        la scacchiera deve essere ferma quando si scatta.
+  \item \code{--dry-run} mostra il piano senza muovere: si guarda prima di lanciare la raccolta vera.
+  \item Le pose in cui l'avambraccio copre la scacchiera sono scartate in anticipo (\code{calib/visibility.py}): il 3/12 succedeva.
+\end{itemize}
+\end{perche}
+
+% ------------------------------------------------------------------------------------------------
+\subsection{La procedura guidata ``a un clic'' (solo configurazione Linux)}
+
+\begin{cmd}{cHost}
+bash handeye_oneclick.sh              # dal passo 0
+bash handeye_oneclick.sh --from 5     # riprende dal passo 5 (stessa cartella del giorno)
+bash handeye_oneclick.sh --mock       # prova generale su lbr-stack mock con una camera simulata
+\end{cmd}
+
+Apre una finestra ``H'' (\code{scripts/handeye_wizard.sh}, messaggi in cinese) che lancia gli script di sopra nell'ordine giusto e apre da
+sola le altre finestre: camera (C), driver (R), vista della scacchiera (D), comando cartesiano (J).
+
+\begin{longtable}{@{}P{1.3cm}P{14.7cm}@{}}
+\toprule
+\textbf{Passo} & \textbf{Cosa succede} \\ \midrule\endhead
+0 & controlli (\code{scripts/wizard_probe.py}, sola lettura: non comanda mai il robot) \\
+1--2 & nodo della camera (finestra C) e controllo della camera \\
+3 & driver (finestra R), poi si avvia LBRServer sulla smartPAD \\
+4 & posa di partenza: vista della scacchiera (D) e comando cartesiano (J) \\
+5 & piano delle pose, a secco \\
+6 & raccolta: \textbf{il robot si muove} \\
+7 & calcolo, installazione e matrice 4×4 della camera nella base (\code{scripts/wizard_result.py}); si apre la cartella del risultato \\
+8 & verifica su pose nuove: \textbf{il robot si muove} \\
+9 & controllo con gli strumenti (facoltativo) \\
+\bottomrule
+\end{longtable}
+
+Tutto finisce in \code{results/handeye_day_<data>/}: \code{T_base_camera} (frame ottico nella base), la sua inversa,
+\code{T_base_camera_link}, una scheda riassuntiva e i log di ogni comando.
+
+\begin{nota}[: dove si usa la procedura guidata]
+È fatta per il \textbf{portatile Ubuntu del laboratorio}: apre le finestre con \code{gnome-terminal}, usa il dominio ROS predefinito e il
+kit installato in \code{~/medrob_students}. Nella configurazione Windows, e in generale dentro il nostro container, queste cose
+non ci sono: lì si usano gli script passo per passo della sezione precedente, che fanno lo stesso lavoro.
+\end{nota}
+
+% ------------------------------------------------------------------------------------------------
+\subsection{Il toolkit file per file}
+
+\begin{longtable}{@{}P{5.4cm}P{10.6cm}@{}}
+\toprule
+\textbf{File} & \textbf{Funzione} \\ \midrule\endhead
+\multicolumn{2}{@{}l}{\textbf{Libreria \code{calib/}}} \\
+\code{board.py} & le scacchiere: ChArUco (predefinita) o scacchiera semplice; disegno, riconoscimento, posa. Corregge uno spostamento di +0,5~px degli angoli di OpenCV 4.11 \\
+\code{capture.py} & funzioni comuni di acquisizione degli script \\
+\code{handeye.py} & il calcolo eye-to-hand: incognite \code{T_cam_base} (base vista dalla camera) e \code{T_flange_board} (scacchiera sulla flangia). Parte dai sette metodi classici di OpenCV e affina minimizzando l'errore di riproiezione \\
+\code{kin.py} & cinematica diretta e inversa letta dall'URDF di lbr-stack (\code{config/iiwa7_lbr_stack.urdf}) \\
+\code{plan.py} & pose di calibrazione attorno a quella di partenza e movimenti lenti nello spazio dei giunti \\
+\code{visibility.py} & la camera vedrà tutta la scacchiera in quella posa, o il braccio la copre? \\
+\code{safety.py} & il blocco su T1/AUT descritto sopra \\
+\code{rosio.py} & collegamenti ROS~2: camera (\code{realsense2_camera}) e robot (driver di lbr-stack) \\
+\code{se3.py}, \code{render.py} & matrici 4×4; camera sintetica che disegna la scacchiera per le prove offline \\
+\multicolumn{2}{@{}l}{\textbf{Configurazione \code{config/}}} \\
+\code{board_chessboard_5x7_21mm.json} & \textbf{la scacchiera in uso}: piastra stampata in 3D sulla flangia, 5×7 quadrati (4×6 angoli interni), lato 21,45~mm \\
+\code{board_A4_4x6_45mm.json}, \code{board_A3_5x7_50mm.json} & ChArUco stampabili (PDF in \code{board/}, generati da \code{scripts/make_board.py}); la A4 è la predefinita degli script \\
+\code{board_chessboard_test_9x6_30mm.json} & scacchiera delle prove \\
+\code{fastdds_local_large_images.xml} & lo stesso profilo DDS del kit (memoria condivisa da 16~MB) \\
+\code{handeye_current.json} & la calibrazione installata (\code{handeye_solve.py} \code{--install}); la usano verifica e \code{instrument_probe.py} \\
+\multicolumn{2}{@{}l}{\textbf{Prove \code{tests/} (nessun robot)}} \\
+\code{mock_e2e.sh} & prova generale completa su lbr-stack mock, con \code{fake_camera.py} (disegna la scacchiera sulla flangia simulata) e \code{mock_prepare.py} \\
+\code{wizard_mock_test.py} & la procedura guidata intera su mock, senza finestre (dominio 78) \\
+\code{fake_lbr_state.py} & pubblica un \code{/lbr/state} finto per provare il blocco T1/AUT (il mock non lo ha) \\
+\code{synthetic_handeye.py}, \code{chessboard_test.py}, \code{intrinsics_offline_test.py}, \code{board_sweep.py} & calcolo con verità nota, riconoscimento della scacchiera, controllo delle intrinseche, scelta della scacchiera \\
+\multicolumn{2}{@{}l}{\textbf{Documenti}} \\
+\code{TUTORIAL.md} & guida per studenti in inglese, con i numeri della calibrazione del 3/12 \\
+\code{README_zh.md}, \code{HANDEYE_REAL_PROCEDURE_20261130_zh.md}, \code{RUNSHEET_zh.md} & procedura, procedura in AUT da soli, foglio di una pagina (in cinese) \\
+\code{results/} & prove reali e di test (JSON e testi in git, immagini no) \\
+\bottomrule
+\end{longtable}
+
+% =============================================================================================== kit
+\section{Il kit del laboratorio: mirror, programmi, esempi}\label{sec:kit}
+
+Il kit viene dal repository del laboratorio \code{jackysqing-max/medrob-iiwa-kit} (commit \code{196769a}), copiato in
+\code{third_party/medrob_iiwa_kit} senza modifiche. È il modo ``ufficiale'' del laboratorio di muovere il robot dal PC, e la pipeline
+ne usa tre cose: il driver alle stesse versioni, il profilo DDS e le regole di sicurezza di \code{move_demo.py}, riprese in
+\code{fri_stream.py}. Nel container lo compila \code{scripts/ros2_setup.sh} (passo 4) e lo carica \code{scripts/robot_env.sh}, che
+chiama l'\code{env.sh} del kit.
+
+\subsection{Il mirror: il robot copia un gemello simulato}
+
+\begin{center}
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  b/.style={draw=#1,fill=#1!10,rounded corners=2pt,minimum height=13mm,align=center,thick,text width=20mm},
+  ar/.style={-{Stealth[length=2mm]},thick},
+  t/.style={font=\sffamily\tiny,align=center,text=black!70}]
+  \node[b=cCont] (v) at (0,0) {\textbf{S}: finestra\\\texttt{mirror\_view}};
+  \node[b=cCont] (tw) at (3.45,0) {gemello\\PyBullet\\dominio \textbf{87}};
+  \node[b=cCont] (m) at (6.9,0) {\textbf{M}: \texttt{sim\_to\_}\\\texttt{real\_mirror}\\filtri e limiti};
+  \node[b=cCont] (d) at (10.35,0) {\textbf{R}: driver\\lbr-stack\\dominio \textbf{30}};
+  \node[b=cPad] (k) at (13.8,0) {LBRServer\\sul controller};
+  \draw[ar] (v) -- node[t,above=1pt]{obiettivi} (tw);
+  \draw[ar] (tw) -- node[t,above=1pt]{giunti} (m);
+  \draw[ar] (m) -- node[t,above=1pt]{comandi} (d);
+  \draw[ar] (d) -- node[t,above=1pt]{FRI} (k);
+\end{tikzpicture}
+\end{center}
+
+Si muove il \textbf{gemello} (con i pulsanti della finestra o con un programma) e il robot vero lo segue. Il robot non riceve mai un
+comando che il gemello non abbia eseguito prima.
+
+\begin{perche}[: due domini ROS]
+Il gemello vive nel dominio \textbf{87} e il robot nel \textbf{30}: i nodi di un dominio non vedono quelli dell'altro. Un programma
+lanciato nel dominio del gemello quindi non può comandare il robot per sbaglio. L'unico ponte fra i due è \code{sim_to_real_mirror},
+che filtra, limita e si può disarmare in ogni momento.
+\end{perche}
+
+\begin{cmd}{cCont}
+bash scripts/robot_tmux.sh      # nel container: R, S, M in tmux; Ctrl-b d per staccarsi; tmux kill-session -t medrob per chiudere
+\end{cmd}
+\begin{cmd}{cHost}
+bash third_party/medrob_iiwa_kit/scripts/open_mirror_windows.sh    # solo Linux, kit installato sul PC: le stesse finestre con gnome-terminal
+\end{cmd}
+
+\begin{longtable}{@{}P{2cm}P{6.3cm}P{7.7cm}@{}}
+\toprule
+\textbf{Terminale} & \textbf{Esegue} & \textbf{Si deve vedere} \\ \midrule\endhead
+R & driver lbr-stack, dominio 30 & \code{Awaiting} \code{robot} \code{heartbeat} finché non parte LBRServer \\
+S & \code{mirror_view} \code{--start-twin}: finestra e gemello & \code{Twin} \code{·} \code{joint} \code{states} \code{live} in verde \\
+M & \code{sim_to_real_mirror} \code{--sim-domain} \code{87} \code{--robot-domain} \code{30} con \code{mirror_safe.yaml} & \code{sim} \code{ok}, \code{not} \code{armed} \code{yet} \\
+\bottomrule
+\end{longtable}
+
+Poi LBRServer sulla smartPAD, e nella finestra (un clic dentro, perché riceva i tasti):
+\begin{itemize}
+  \item \textbf{A} allinea: il gemello va dove è il robot, il robot non si muove. Dopo circa 15~s: scarto 0,0°, READY TO ARM.
+  \item \textbf{Spazio} arma: cornice verde, il robot segue il gemello con 0,3--0,6~s di ritardo. \textbf{Spazio} di nuovo disarma.
+  \item \textbf{H} ferma (hold). Le schede a destra: \textbf{Joint} (A1--A7 a passi di 1, 2, 5, 10°), \textbf{Cartesian} (±X, ±Y, ±Z del
+        TCP in \code{lbr_link_0}, a passi di 5--50~mm, a 0,04~m/s), \textbf{Program} (carica, \code{Check}, \code{Run}, \code{Stop}),
+        \textbf{Info} (giunti, sessione FRI, modalità, frequenze, nodi dei due domini).
+\end{itemize}
+
+\begin{longtable}{@{}P{4.2cm}P{2.4cm}P{9.4cm}@{}}
+\toprule
+\textbf{\code{config/mirror_safe.yaml}} & \textbf{Valore} & \textbf{Significato} \\ \midrule\endhead
+\code{mode} & \pred{absolute} & si arma solo dopo l'allineamento (A) \\
+\code{rate_hz} & \pred{100} & come il ciclo FRI di 10~ms \\
+\code{max_vel}, \code{max_acc} & \pred{0,25}~rad/s, \pred{0,5}~rad/s² & per giunto (circa 14°/s; il robot ne permette 98--180) \\
+\code{box} & \pred{0,35}~rad & ogni giunto resta entro circa \textbf{20°} dalla posa in cui si è armato; i comandi oltre 17° sono rifiutati \\
+\code{limit_margin_deg} & \pred{5} & a meno di 5° da un fine corsa il mirror non si arma \\
+\code{max_tcp_speed} & \pred{0,2}~m/s & gomito, polso e flangia (in T1 il robot si ferma sopra 0,25~m/s) \\
+\code{stale_input_s}, \code{robot_stale_s} & \pred{0,2}~s & gemello o robot muti per 0,2~s: rallenta e si ferma \\
+\code{max_track_err} & \pred{0,1}~rad & comando e misura troppo diversi: si disarma \\
+\code{align_tol} & \pred{0,05}~rad & quanto il gemello deve coincidere col robot per armare \\
+\code{lowpass_tau}, \code{track_gain} & \pred{0,2}~s, \pred{10}~1/s & filtro e inseguimento \\
+\code{tool_length} & \pred{0} & metri oltre la flangia: va impostato se si monta un utensile \\
+\bottomrule
+\end{longtable}
+
+\subsection{I programmi del kit}
+
+Tutti si lanciano nel container dopo \code{source} \code{scripts/robot_env.sh}, con il driver acceso.
+
+\begin{longtable}{@{}P{4.2cm}P{6.4cm}P{5.4cm}@{}}
+\toprule
+\textbf{Programma} & \textbf{Opzioni (predefiniti)} & \textbf{Cosa fa} \\ \midrule\endhead
+\code{ros2} \code{run} \code{medrob_lab_demos} \code{sim_to_real_mirror} & \code{--sim-domain} \pred{87}, \code{--robot-domain} \pred{30}, \code{--ros-args} \code{--params-file} \code{mirror_safe.yaml} & il ponte gemello $\rightarrow$ robot (sopra) \\
+\code{...} \code{mirror_view} & \code{--start-twin}, \code{--sim-domain} \pred{87}, \code{--robot-domain} \pred{30}, \code{--box} \pred{0.35}, \code{--size} \pred{2060x1180}, \code{--no-controls} & la finestra: gemello azzurro sopra il robot grigio, schede di comando \\
+\code{...} \code{twin_program} \code{FILE} & \code{--check-only}, \code{--amplitude-mm}, \code{--dwell} \pred{1.0}, \code{--box} \pred{0.35}, \code{--sim-domain} \pred{87} & esegue un programma JSON sul gemello; col mirror armato il robot segue \\
+\code{...} \code{cartesian_jog} & \code{--domain} \pred{30}, \code{--min-margin-deg} \pred{15}, \code{--log-dir} & finestra cartesiana a corsa lunga: passa al \code{twist_controller} di lbr-stack (\code{/lbr/command/twist}) con un supervisore. Solo col mirror disarmato; alla fine \textbf{Back to joint position} \\
+\code{...} \code{mirror_test_driver} & --- & prova scriptata del mirror su mock \\
+\code{python3} \code{examples/move_demo.py} & \code{--dry-run}, \code{--aut}, \code{--yes}, \code{--scale} \pred{1.0}, \code{--vmax} \pred{0.2} (max 0,3), \code{--pause} \pred{0.5}, \code{--wait} \pred{120}, \code{--log-dir} & il programma più piccolo che muove il robot: A1 ±15°, A6 ±10°, A7 ±30° e ritorno, a 100~Hz su \code{/lbr/command/joint_position}. Da qui si parte per scriverne uno proprio \\
+\bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}P{5cm}P{11cm}@{}}
+\toprule
+\textbf{\code{programs/}} & \textbf{Movimento} (sempre relativo alla posa di partenza, e ritorno) \\ \midrule\endhead
+\code{line_x_30mm.json}, \code{line_y_30mm.json}, \code{line_z_30mm.json} & ±30~mm lungo x, y o z di \code{lbr_link_0}, 3 cicli, rette a 0,04~m/s \\
+\code{square_xy_40mm.json} & un quadrato di 40~mm nel piano orizzontale, due volte \\
+\code{joint_wave.json} & A1 ±8°, A4 ±6°, A6 ±10°, un giunto alla volta \\
+\bottomrule
+\end{longtable}
+Tipi di programma: \code{cartesian_line} (\code{axis}, \code{amplitude_mm}, \code{cycles}), \code{cartesian_waypoints}
+(\code{offsets_mm}, \code{repeat}), \code{joint_sequence} (\code{offsets_deg}, \code{repeat}). Per farne uno nuovo si copia un file e si
+cambiano i numeri; prima di eseguire, tutto il percorso viene pianificato e rifiutato se esce dalla scatola di 17°.
+
+\begin{longtable}{@{}P{5cm}P{4.6cm}P{6.4cm}@{}}
+\toprule
+\textbf{Topic del gemello (dominio 87)} & \textbf{Tipo} & \textbf{Uso} \\ \midrule\endhead
+\code{/lbr_tutorial/cartesian_path} & \code{nav_msgs/Path} & un percorso, \code{frame_id} \code{lbr_link_0}: il gemello lo esegue \\
+\code{/lbr_tutorial/joint_goal} & \code{sensor_msgs/JointState} & un obiettivo nei giunti \\
+\code{/lbr_tutorial/pose_goal} & \code{geometry_msgs/PoseStamped} & un obiettivo del TCP \\
+\code{/lbr_tutorial/status} & \code{std_msgs/String} & stato del gemello (da leggere) \\
+\code{/lbr_tutorial/cancel} & \code{std_srvs/Trigger} (servizio) & ferma il movimento del gemello \\
+\code{/lbr/joint_states} & \code{sensor_msgs/JointState} & i giunti del gemello (li legge il mirror) \\
+\bottomrule
+\end{longtable}
+
+\begin{nota}[: il mirror come seconda strada per la pipeline]
+Un esecutore può pubblicare il suo percorso su \code{/lbr_tutorial/cartesian_path} nel dominio 87: lo esegue il gemello e, col mirror
+armato, il robot lo copia entro la scatola di ±20°. La nostra pipeline \textbf{non} usa questa strada: \code{fri_stream.py} manda il
+percorso validato direttamente al driver. Le due cose non vanno usate insieme: col mirror armato ci sarebbero due programmi che
+comandano il robot.
+\end{nota}
+
+\subsection{Il kit file per file}
+
+\begin{longtable}{@{}P{5.4cm}P{10.6cm}@{}}
+\toprule
+\textbf{File} & \textbf{Funzione} \\ \midrule\endhead
+\multicolumn{2}{@{}l}{\textbf{Pacchetto ROS~2 \code{ros2_ws/src/medrob_lab_demos/}}} \\
+\code{sim_to_real_mirror.py} & il nodo del mirror; vive in due domini insieme \\
+\code{mirror_core.py} & la catena di filtri e limiti, in Python puro (provata da \code{test/test_mirror_core.py}) \\
+\code{mirror_view.py}, \code{control_panel.py} & la finestra Qt e le sue schede; ogni movimento è un obiettivo per il gemello, mai per il robot \\
+\code{twin_control.py} & passi nei giunti, passi cartesiani e programmi per il gemello (\code{twin_program}) \\
+\code{cartesian_jog.py}, \code{cartesian_planner.py} & finestra cartesiana e il suo pianificatore, lontano da fine corsa e singolarità \\
+\code{mirror_test_driver.py} & prova del mirror: allinea, arma, quattro obiettivi (uno oltre la scatola, che deve essere fermato), disarma \\
+\code{config/mirror_safe.yaml} & i limiti prudenti per le prime prove (tabella sopra) \\
+\multicolumn{2}{@{}l}{\textbf{Il gemello \code{lbr_pybullet_ros/}}} \\
+\code{lbr_pybullet_control/} (C++) & hardware ros2\_control che al posto del robot usa PyBullet \\
+\code{lbr_pybullet_tutorial/}: \code{sim_node.py}, \code{motion_node.py}, \code{planning.py}, \code{model.py} & fisica del gemello, ricezione degli obiettivi, interpolazione, modello esatto dell'iiwa 7 \\
+\code{workbench.py}, \code{workbench_bridge.py}, \code{project_config.py} & banco di lavoro grafico e profili del gemello \\
+\code{twin/*.urdf.in}, \code{twin/*.json.in} & modello e progetto del gemello; \code{configure_assets.py} ci scrive i percorsi del PC \\
+\multicolumn{2}{@{}l}{\textbf{Script \code{scripts/}}} \\
+\code{env.sh} & ROS~2 Humble + lbr-stack + kit + profilo DDS (lo carica \code{robot_env.sh}) \\
+\code{install.sh} & installazione sul PC Linux (nel container fa lo stesso \code{scripts/ros2_setup.sh} del progetto) \\
+\code{setup_network.sh} & imposta 192.168.10.11/24 sulla scheda e prova il ping al controller (PC Linux) \\
+\code{open_mirror_windows.sh} & le tre finestre R, S, M con \code{gnome-terminal} (nel container: \code{scripts/robot_tmux.sh}) \\
+\code{mirror_demo_auto.py} & dimostrazione del mirror da soli in T1, con le mani sulla smartPAD \\
+\code{analyze_mirror_log.py} & controllo di una prova del mirror dal suo log CSV \\
+\code{twist_mock.sh} & mock di lbr-stack con lo stato FRI, per provare la finestra cartesiana \\
+\code{test_all_mock.sh} & tutte le prove senza robot (circa 10 minuti; deve finire con \code{all} \code{tests} \code{exited} \code{with} \code{0}) \\
+\code{test_twin_program_mock.sh}, \code{test_mirror_mock.sh}, \code{test_control_panel_mock.sh}, \code{test_cartesian_*.py}, \code{cartesian_jog_gui_smoke.py}, \code{control_panel_harness.py} & le singole prove su mock \\
+\multicolumn{2}{@{}l}{\textbf{Altro}} \\
+\code{config/fastdds_local_large_images.xml} & il profilo DDS usato da tutto il progetto (§\ref{sec:dds}) \\
+\code{config/iiwa7_mock_with_fri_state.urdf.in} & mock con le interfacce di stato FRI \\
+\code{examples/move_demo.py}, \code{examples/test_move_demo_mock.sh} & l'esempio e la sua prova su mock \\
+\code{README.md}, \code{CHEATSHEET.md} (e \code{.pdf}), \code{docs/mirror.md}, \code{docs/cartesian_jog.md} & documentazione del kit, in inglese \\
+\bottomrule
+\end{longtable}
+
+% =============================================================================================== demo
+\section{Le demo}\label{sec:demo}
+
+Tutto quello che nel progetto si può lanciare ``per vedere che funziona'', dal più sicuro al più impegnativo.
+
+\begin{longtable}{@{}P{5.4cm}P{1.8cm}P{1.6cm}P{7.2cm}@{}}
+\toprule
+\textbf{Demo} & \textbf{Dove} & \textbf{Robot} & \textbf{Cosa mostra} \\ \midrule\endhead
+\multicolumn{4}{@{}l}{\textbf{Senza robot}} \\
+\code{scripts/test_clip.py} \code{--depth-scale} \code{S} \code{--expected-keyword} \code{scissors} & \CONT & no & la pipeline su una registrazione: cattura, SAM~3, nuvola, prese (\code{--stop-after} \pred{grasp}, \code{--sam3-device} \pred{cpu}) \\
+\code{scripts/test_clip_sim.py} \code{--run-dir} \code{--out-dir} & \CONT & no & il risultato di \code{test_clip.py} nel pick-and-place simulato; \code{--video} per un MP4 \\
+\code{run_pipeline_real.py} \code{--source} \code{clip} & \CONT & no & la pipeline intera su una registrazione, fino a \code{simulate} \\
+\code{bash} \code{scripts/graspgen_demos.sh} \code{demo-pc} / \code{demo-mesh} / \code{demo-scene} & \GPU & no & le demo ufficiali di GraspGen (nuvola, mesh, scena) \\
+\code{bash} \code{scripts/graspgen_demos.sh} \code{smoke-gpu} & \GPU & no & CUDA, estensione PointNet e campionatore di GraspGen funzionano \\
+\code{scripts/test_all_mock.sh} (kit), \code{tests/mock_e2e.sh} (calibrazione) & \CONT & mock & mirror, programmi, finestra cartesiana, calibrazione intera su lbr-stack mock \\
+\code{run_pipeline_real.py} \code{--robot-dry-run} & \CONT & no & lo stadio \code{robot} controlla tutto ma non manda comandi \\
+\multicolumn{4}{@{}l}{\textbf{Col robot} (prima in T1, piano; poi eventualmente in AUT)} \\
+\code{examples/move_demo.py} (kit) & \CONT & muove & tre giunti avanti e indietro; \code{--dry-run} prima \\
+mirror + \code{twin_program} \code{programs/line_x_30mm.json} & \CONT & muove & rette e quadrati del TCP, attraverso il gemello \\
+\code{cartesian_jog} & \CONT & muove & comando cartesiano a corsa lunga \\
+\code{demo_motion/move_demo.py} (calibrazione) & \CONT & muove & copia di \code{move_demo.py} del kit; \code{demo_motion/test_mock.sh} lo prova su mock \\
+\code{demo_hover/hover_oneclick.sh} (calibrazione, solo \cfgL) & \HOST & muove & ``vai sopra le forbici'': SAM~3 trova lo strumento e la flangia (senza pinza) ci si ferma sopra, puntata in basso \\
+\code{run_pipeline_real.py} \code{--execute-robot} & \CONT & muove & la pipeline completa (§\ref{sec:pipeline}) \\
+\bottomrule
+\end{longtable}
+
+\subsection{La demo ``hover'' del laboratorio}
+
+È nella cartella del toolkit di calibrazione (\code{demo_hover/}) e mostra la stessa idea della nostra pipeline in piccolo: una frase,
+SAM~3 sull'immagine dal vivo, la calibrazione per passare dal pixel alla base, e il robot che porta la flangia sopra l'oggetto.
+
+\begin{cmd}{cHost}
+bash demo_hover/hover_oneclick.sh            # guarda e pianifica soltanto: niente si muove, il driver non serve
+bash demo_hover/hover_oneclick.sh --t1       # robot in T1: ogni movimento chiede y (tasti premuti)
+bash demo_hover/hover_oneclick.sh --aut      # robot in AUT: ogni movimento chiede y e conta 3 s
+bash demo_hover/hover_oneclick.sh --no-chat  # solo comandi fissi (nome dello strumento, up, back, home), senza LLM
+\end{cmd}
+
+\begin{longtable}{@{}P{4.4cm}P{11.6cm}@{}}
+\toprule
+\textbf{File} & \textbf{Funzione} \\ \midrule\endhead
+\code{hover_cli.py} & il programma: SAM~3 una volta sull'immagine, punto sul tavolo, controlli (distanze da braccio e camera, portata 0,46--0,72~m, inclinazione del tavolo), movimento lento (\code{--vmax-joint} \pred{0.15}, avvicinamento \pred{0,04}~m/s, \code{--clearance} \pred{0,15}~m sopra) \\
+\code{hover_llm.py} & la parte di dialogo: un LLM locale traduce la conversazione in sei azioni (\code{look}, \code{hover}, \code{up}, \code{home}, \code{say}, \code{quit}). L'LLM non vede l'immagine e non può scegliere punti che SAM~3 non abbia trovato \\
+\code{llm_server.sh} & server vLLM con Qwen3-4B su \code{127.0.0.1:11434} (\code{small}: Qwen3-1.7B). Va avviato \textbf{prima} di camera e SAM~3: la memoria della GPU da 16~GB non basta al contrario \\
+\code{record_ros.py}, \code{trim_recording.py}, \code{make_hover_video.py} & registrazione dai topic della camera, taglio delle parti ferme, video \\
+\code{make_test_handeye.py}, \code{test_offline.sh} & prova completa senza robot né camera: clip registrata, SAM~3 su CPU, lbr-stack mock e una calibrazione inventata \\
+\bottomrule
+\end{longtable}
+
+\begin{nota}[: differenze dalla nostra pipeline]
+La demo hover porta solo la flangia sopra l'oggetto, senza pinza e senza presa, e parla con un server vLLM sulla porta 11434 (la stessa
+di Ollama: non vanno accesi insieme). La nostra pipeline aggiunge raffinamento della zona di presa, GraspGen, la simulazione del
+pick-and-place e l'esecuzione del percorso validato.
+\end{nota}
+
+\section{I controlli prima di ogni sessione}
+
+\begin{longtable}{@{}P{5.2cm}P{1.9cm}P{8.9cm}@{}}
+\toprule
+\textbf{Comando} & \textbf{Dove} & \textbf{Cosa controlla} \\ \midrule\endhead
+\code{python3} \code{scripts/check_connections.py} & \HOST\newline\WSL & collegamenti fisici senza ROS: camera USB (\code{camera} \code{[--probe]}), cavo, IP, ping (\code{robot}); in \cfgW\ anche scheda di Windows, rete mirrored e firewall di Hyper-V \\
+\code{python3} \code{scripts/check_connections.py} \code{fri-listen} & \HOST\newline\WSL & con il driver \textbf{spento}: ascolta i pacchetti FRI mentre si avvia LBRServer (\pred{30~s}) \\
+\code{bash} \code{scripts/check_services.sh} & \CONT & Ollama e modello, pesi SAM~3, server GraspGen, URDF, workspace FRI 1.16 \\
+\code{bash} \code{scripts/check_calibration.sh} & \CONT & file di calibrazione presenti, completi, di buona qualità e coerenti \\
+\code{bash} \code{scripts/check_robot.sh} & \CONT & IP, ping, versione FRI, porta 30200, memoria condivisa, giunti, sessione, modalità, controller \\
+\code{bash} \code{scripts/check_camera.sh} & \CONT & USB, memoria condivisa, topic, un fotogramma RGB-D, coerenza con la calibrazione \\
+\code{bash} \code{scripts/check_all.sh} & \CONT & i quattro controlli ROS~2 nell'ordine \\
+\code{python3} \code{-m} \code{pipeline.real.preflight} & \CONT & la stessa configurazione della pipeline, senza muovere nulla \\
+\bottomrule
+\end{longtable}
+
+Ogni controllo stampa \textcolor{cCont}{\textbf{OK}} / \textcolor{cWSL}{\textbf{WARN}} / \textcolor{cPad}{\textbf{FAIL}} con il comando per
+rimediare, scrive \code{data/outputs/checks_<gruppo>.json} ed esce con 1 se c'è un FAIL.
+
+% =============================================================================================== 9
+\section{Una sessione, terminale per terminale}
+
+Le due configurazioni hanno la stessa sequenza; cambiano i passi 0--4 e 7--8. I passi uguali sono ripetuti, così ognuno legge
+solo la propria tabella.
+
+\subsection{Configurazione Linux}
+
+\begin{longtable}{@{}P{0.6cm}P{2.1cm}P{13.3cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Dove} & \textbf{Cosa} \\ \midrule\endhead
+0 & --- & Cavi \textbf{diretti}: Ethernet dalla scheda del PC alla X66; camera in una porta USB~3 del PC. Robot acceso con l'interruttore verde \textbf{Q1} del controller (la smartPAD non ha un interruttore). \\
+1 & \HOST & \code{python3} \code{scripts/check_connections.py} \\
+2 & \HOST & \code{bash} \code{scripts/run_ollama.sh} (terminale dedicato) \\
+3 & \GPU\ + \HOST & server GraspGen e tunnel SSH (solo per \code{grasp} e oltre) \\
+4 & \HOST\ $\rightarrow$ \CONT & \code{bash} \code{scripts/docker_shell.sh} (la prima volta con \code{USB_DEVICES=1}), poi \code{source} \code{scripts/robot_env.sh} in ogni terminale \\
+5 & \CONT & driver: \code{ros2} \code{launch} \code{lbr_bringup} \code{hardware.launch.py} \code{ctrl:=lbr_joint_position_command_controller} \code{model:=iiwa7} \\
+6 & \PAD & LBRServer: 10, 192.168.10.11, POSITION\_CONTROL, POSITION; T1 tasti premuti, AUT Start \\
+7 & \CONT & camera: \code{ros2} \code{launch} \code{realsense2_camera} \code{rs_launch.py} \code{camera_namespace:=/} con i profili della §\ref{sec:camera-avvio} \\
+8 & \CONT & TF della calibrazione: \code{publish_tf_command} in un terminale dedicato \\
+9 & \CONT & \code{bash} \code{scripts/check_all.sh} \code{--llm-model} \code{qwen3.5:4b} \\
+10 & \CONT & la pipeline: prima \code{--stop-after} \code{grasp}, poi \code{--simulate-deposit}, poi \code{--robot-dry-run}, infine \code{--robot-vmax} \code{0.1} in T1 \\
+\bottomrule
+\end{longtable}
+
+\subsection{Configurazione Windows}
+
+\begin{longtable}{@{}P{0.6cm}P{2.1cm}P{13.3cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Dove} & \textbf{Cosa} \\ \midrule\endhead
+0 & --- & Cavi \textbf{diretti}: Ethernet nella porta integrata del portatile e nella X66; camera in una porta USB~3 del portatile, lasciata a Windows (non passata alla WSL). Niente hub o adattatori. Robot acceso con l'interruttore verde \textbf{Q1}. \\
+1 & \WSL & \code{python3} \code{scripts/check_connections.py} \\
+2 & \WIN & Ollama per Windows acceso \\
+3 & \GPU\ + \WSL & server GraspGen e tunnel SSH (solo per \code{grasp} e oltre) \\
+4 & \WSL\ $\rightarrow$ \CONT & \code{bash} \code{scripts/docker_shell.sh}, poi \code{source} \code{scripts/robot_env.sh} in ogni terminale \\
+5 & \CONT & driver: \code{ros2} \code{launch} \code{lbr_bringup} \code{hardware.launch.py} \code{ctrl:=lbr_joint_position_command_controller} \code{model:=iiwa7} \\
+6 & \PAD & LBRServer: 10, 192.168.10.11, POSITION\_CONTROL, POSITION; T1 tasti premuti, AUT Start \\
+7 & \CONT\ + \WSL & camera: ricevitore del ponte (container), poi mittente (WSL) \\
+8 & \CONT & TF della calibrazione: \code{publish_tf_command_optical} in un terminale dedicato \\
+9 & \CONT & \code{bash} \code{scripts/check_all.sh} \code{--llm-model} \code{qwen3.5:4b} \\
+10 & \CONT & la pipeline: prima \code{--stop-after} \code{grasp}, poi \code{--simulate-deposit}, poi \code{--robot-dry-run}, infine \code{--robot-vmax} \code{0.1} in T1 \\
+\bottomrule
+\end{longtable}
+
+% =============================================================================================== 10
+% =============================================================================================== repo
+\section{I repository esterni}\label{sec:repo}
+
+Il progetto non contiene tutto il codice che usa. Ogni pezzo esterno è \textbf{fissato a un commit preciso}, così la stessa versione
+del progetto dà sempre lo stesso risultato. Arrivano in quattro modi diversi:
+
+\begin{longtable}{@{}P{3cm}P{13cm}@{}}
+\toprule
+\textbf{Modo} & \textbf{Come funziona} \\ \midrule\endhead
+\textbf{subtree} & il codice è \textbf{copiato dentro} il nostro repository (con la sua storia schiacciata in un commit). Si ha tutto anche
+senza Internet; non va modificato, così si può aggiornare dall'originale \\
+\textbf{submodule} & il nostro repository contiene solo un \textbf{puntatore} a un commit dell'altro. Va scaricato a parte:
+\code{git} \code{submodule} \code{update} \code{--init} (o \code{scripts/graspgen_demos.sh} \code{init}) \\
+\textbf{clone da script} & uno script scarica i repository ai commit scritti in un file (\code{ros2/workspace.repos}) \\
+\textbf{download} & file grandi (pesi, modelli) scaricati da uno script alla revisione fissata, fuori da git (\code{data/external/}) \\
+\bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}P{3.6cm}P{3.6cm}P{2.4cm}P{6.4cm}@{}}
+\toprule
+\textbf{Repository} & \textbf{Versione} & \textbf{Modo} & \textbf{Dove e a cosa serve} \\ \midrule\endhead
+\code{lbr-stack/lbr_fri_ros2_stack} & \code{52f816b} (tag \code{humble-v2.2.3}) & clone (\code{ros2_setup.sh}) & \code{ROS2_workspace/src}: driver FRI per ROS~2, controller, launch (\code{lbr_bringup}), URDF dell'iiwa 7 \\
+\code{lbr-stack/fri} & \code{1995140} (ramo \code{fri-1.16}) & clone & libreria client FRI di KUKA, versione \textbf{1.16} come il controller \\
+\code{lbr-stack/lbr_fri_idl} & \code{e422bff} (ramo \code{fri-1}) & clone & i messaggi \code{LBRState}, \code{LBRJointPositionCommand} \\
+\code{jackysqing-max/medrob-iiwa-kit} & \code{196769a} & subtree & \code{third_party/medrob_iiwa_kit}: kit del laboratorio (§\ref{sec:kit}) \\
+\code{jackysqing-max/iiwa-d456-calibration} & \code{0e15a65} & subtree & \code{third_party/iiwa_d456_calibration}: calibrazione e demo hover (§\ref{sec:toolkit}) \\
+\code{NVlabs/GraspGen} & \code{2dd8852} & submodule & \code{third_party/GraspGen}: il modello delle prese; gira sul PC GPU (\code{config/graspgen.yaml} controlla la revisione) \\
+\code{robotiq/robotiq-ros} & \code{5b7f918} & download (\code{prepare_robotiq_description.py}) & \code{data/external/robotiq-ros}: mesh e Xacro ufficiali della Robotiq 2F-140 \\
+URDF dell'iiwa 7 & \code{52f816b} di lbr-stack & download (\code{pipeline.prepare_assets}) & \code{data/external/iiwa7-prepared}: modello per simulazione, IK e collisioni (\code{config/robot.yaml}) \\
+\code{facebook/sam3} (Hugging Face) & ultima revisione al download & download (\code{download_sam3.py}) & \code{data/external/sam3-prepared}: pesi di SAM~3; serve l'accesso approvato e \code{hf} \code{auth} \code{login} \\
+\code{realsense2_camera} & pacchetto ROS Humble (librealsense 2.59) & immagine Docker & driver della camera nel container \\
+\bottomrule
+\end{longtable}
+
+\begin{perche}[: perché fissare le versioni]
+\begin{itemize}
+  \item \textbf{FRI}: il controller del laboratorio parla FRI \textbf{1.16} e la 1.15 non è compatibile. Il tag di lbr-stack dichiara
+        1.15: \code{ros2_setup.sh} lo corregge a 1.16 come fa l'installatore del kit.
+  \item \textbf{URDF}: lo stesso commit di lbr-stack dà il driver e il modello usato da simulazione e IK, così misura e modello coincidono.
+  \item \textbf{GraspGen}: il client controlla che il server dichiari la revisione attesa; con un'altra versione le prese potrebbero
+        cambiare senza che ce ne accorgiamo.
+  \item \textbf{subtree} per kit e calibrazione: sono la procedura del laboratorio e devono restare identici all'originale; il progetto
+        li usa senza toccarli.
+\end{itemize}
+\end{perche}
+
+\section{Dizionario dei file Python}
+
+\subsection{La pipeline reale (\texttt{pipeline/real/})}
+\begin{longtable}{@{}P{5cm}P{11cm}@{}}
+\toprule
+\textbf{File} & \textbf{Funzione} \\ \midrule\endhead
+\code{run_pipeline_real.py} & punto d'ingresso; chiama \code{pipeline/real/pipeline.py} \\
+\code{pipeline.py} & elenco degli stadi, opzioni, controlli di coerenza fra stadi, ripartenza \\
+\code{preflight.py} & verifica camera, TF, calibrazione e software senza muovere nulla \\
+\code{capture.py} & stadio \code{capture}: immagine, profondità, intrinseche, posa della camera; decide se la cattura è ``sicura per il moto'' \\
+\code{ros_camera.py} & acquisizione da ROS~2 senza \code{cv_bridge}: sincronizza colore, profondità e \code{CameraInfo} (scarto massimo \pred{0,2~s}) e legge la TF all'istante del colore \\
+\code{calibration.py} & carica i YAML di calibrazione e li confronta con quello che arriva dal vivo \\
+\code{segment.py} & stadio \code{segment}: SAM~3 con il nome dello strumento \\
+\code{refine.py} & stadio \code{refine}: Qwen etichetta 10 fette della maschera; il codice tiene la zona di presa \\
+\code{deproject.py} & stadio \code{deproject}: maschera + profondità $\rightarrow$ nuvola nel frame della base \\
+\code{robot_profile.py} & lega le prove GraspGen al modello di iiwa 7 e Robotiq configurato \\
+\code{simulation_preview.py}, \code{live_simulation_preview.py} & stadio \code{simulate}: PyBullet, mai l'hardware \\
+\code{fri_stream.py} & stadio \code{robot}: esecuzione del percorso validato via FRI \\
+\code{evidence_video.py} & video delle evidenze \\
+\code{checks.py} & i controlli \code{check_*.sh} \\
+\bottomrule
+\end{longtable}
+
+\subsection{Librerie comuni, prese e simulazione}
+\begin{longtable}{@{}P{5.4cm}P{10.6cm}@{}}
+\toprule
+\textbf{File} & \textbf{Funzione} \\ \midrule\endhead
+\code{pipeline/plan.py} & stadio \code{plan}: frase $\rightarrow$ piano con Qwen (o parser a parole chiave con \code{--offline}) \\
+\code{pipeline/grasp.py} & stadio \code{grasp}: GraspGen remoto o geometria PCA \\
+\code{pipeline/orchestrate.py} & esecutore sequenziale degli stadi (catena, ripartenza, arresto anticipato) \\
+\code{pipeline/config_loader.py} & carica \code{config/surgical_environment.yaml} \\
+\code{pipeline/frame_transformer.py} & trasformazioni fra frame (camera, base, end-effector) \\
+\code{pipeline/feasibility.py}, \code{robot_cell.py} & fattibilità delle prese: regione di contatto, orientamento, IK, limiti, collisioni \\
+\code{pipeline/robot_model.py}, \code{robot_assets.py}, \code{prepare_assets.py} & modello del robot e preparazione degli URDF alle revisioni fissate \\
+\code{pipeline/mesh_loader.py} & mesh STL degli strumenti \\
+\code{pipeline/common/report.py} & il formato comune dei report JSON (\code{schema_version}, stato, ingressi, artefatti) \\
+\code{pipeline/common/paths.py}, \code{cli.py} & percorsi e nomi dei file; opzioni comuni degli stadi \\
+\code{pipeline/common/vision.py} & SAM~3: caricamento e segmentazione con il testo \\
+\code{pipeline/common/reconstruction.py}, \code{ply.py} & maschera + profondità $\rightarrow$ nuvola; file PLY \\
+\code{pipeline/common/scene.py}, \code{waypoints.py}, \code{workspace.py} & scena (vassoi, tavolo, camera), punti del pick-and-place, area raggiungibile \\
+\code{pipeline/graspgen/client.py}, \code{backend.py}, \code{config.py} & client ufficiale ZeroMQ, controllo dei metadati, ordinamento delle prese \\
+\code{pipeline/graspgen/server.py}, \code{prepare.py} & sul PC GPU: controlli dei pesi e avvio del server ufficiale \\
+\code{pipeline/graspgen/import_cloud.py}, \code{bundle.py}, \code{preview.py} & import di nuvole, pacchetti portabili, anteprime \\
+\code{pipeline/sim/graspgen_motion.py} & prova le prese sul pick-and-place completo e salva il percorso \code{.npz} \\
+\code{pipeline/sim/constrained_differential_ik.py} & IK differenziale con limiti di velocità, accelerazione e jerk (240~Hz) \\
+\code{pipeline/sim/checked_joint_planner.py} & pianificazione nello spazio dei giunti con controlli di collisione indipendenti \\
+\code{pipeline/sim/robot_scene.py}, \code{gripper_geometry.py}, \code{robotiq_description.py} & scena PyBullet, TCP (\textbf{0,195~m}), mesh ufficiali Robotiq \\
+\code{pipeline/sim/grasp_refinement.py}, \code{placement.py}, \code{robot_motion_preview.py} & ritocco geometrico della presa, posizionamento, anteprima \\
+\bottomrule
+\end{longtable}
+
+\subsection{Script}
+\begin{longtable}{@{}P{5cm}P{2.6cm}P{8.4cm}@{}}
+\toprule
+\textbf{File} & \textbf{Dove} & \textbf{Funzione} \\ \midrule\endhead
+\code{scripts/docker_shell.sh} & \HOST\newline\WSL & immagine (\code{build}) e container \\
+\code{scripts/ros2_setup.sh} & \CONT & compila lbr-stack FRI 1.16 e il kit \\
+\code{scripts/robot_env.sh} & \CONT & ambiente ROS del robot (in ogni terminale) \\
+\code{scripts/robot_tmux.sh} & \CONT & driver + finestra del mirror + nodo mirror in tmux \\
+\code{scripts/check_connections.py} & \HOST\newline\WSL & collegamenti fisici \\
+\code{scripts/check_*.sh} & \CONT & controlli ROS~2 \\
+\code{scripts/run_ollama.sh} & \HOST & Ollama del progetto (configurazione Linux) \\
+\code{scripts/rs_windows.sh} & \WSL & lancia uno script col Python di Windows (configurazione Windows) \\
+\code{scripts/realsense_bridge.py} & \WIN\newline\CONT & ponte della camera (configurazione Windows) \\
+\code{scripts/realsense_probe.py} & \WIN & diagnosi della camera: USB, fotogrammi al secondo \\
+\code{scripts/realsense_record.py}, \code{bag_export.py} & \WIN & registrazioni \code{.db3} ed esportazione \\
+\code{scripts/calibrate_camera.py} & \WIN & intrinseche con la scacchiera (alternativa) \\
+\code{scripts/calibrate_hand_eye.py} & \CONT & mano-occhio del progetto (alternativa): \code{collect}, \code{solve} \\
+\code{scripts/import_lab_calibration.py} & \CONT & calibrazione del laboratorio $\rightarrow$ file della pipeline \\
+\code{scripts/download_sam3.py} & \CONT & pesi di SAM~3 \\
+\code{scripts/prepare_robotiq_description.py} & \CONT & URDF della Robotiq dallo Xacro ufficiale \\
+\code{scripts/graspgen_demos.sh} & \GPU & ciclo di vita del server GraspGen \\
+\code{scripts/diagnose_graspgen_geometry.py}, \code{diagnose_graspgen_path.py} & \CONT & diagnosi di prese e percorso, solo CPU \\
+\code{scripts/test_clip.py}, \code{test_clip_sim.py} & \CONT & prove offline su una registrazione \\
+\bottomrule
+\end{longtable}
+
+% =============================================================================================== 11
+\section{Problemi visti e rimedi}
+
+\begin{longtable}{@{}P{5.2cm}P{5.2cm}P{5.6cm}@{}}
+\toprule
+\textbf{Sintomo} & \textbf{Causa} & \textbf{Rimedio} \\ \midrule\endhead
+smartPAD: \code{Timeout} \code{before} \code{FRI} \code{connection} \code{quality} \code{reached} \code{GOOD} & i pacchetti non arrivano al driver: IP sbagliato, firewall, cavo (\cfgW\ anche rete WSL in NAT); oppure driver spento o vecchio & \code{check_connections.py} \code{robot}, \code{fri-listen}; driver prima di LBRServer \\
+driver \code{Awaiting} \code{robot} \code{heartbeat} per sempre & firewall, IP sbagliato nel dialogo, LBRServer spento & \code{fri-listen}, regola UDP 30200 \\
+\code{COMMANDING_ACTIVE} ma niente \code{/lbr/joint_states}; \code{process} \code{has} \code{died} & container senza \code{--ipc} \code{host} & container \code{surgical_ros2} \\
+\code{UDP} \code{port} \code{30200} \code{is} \code{already} \code{in} \code{use} & un altro driver acceso & Ctrl-C nel suo terminale \\
+in T1 la connessione cade dopo pochi secondi & consenso o Start rilasciati & tenerli premuti; poi driver $\rightarrow$ LBRServer \\
+\cfgW\ scheda Ethernet di Windows \code{Disconnected} & cavo sfilato & cavo diretto nella porta integrata \\
+\cfgW\ adattatore USB-Ethernet non visto da Windows & driver o adattatore & tornare alla porta integrata (già configurata) \\
+\code{ros2:} \code{command} \code{not} \code{found} & comando lanciato fuori dal container (terminale del PC o della WSL) & \code{bash} \code{scripts/docker_shell.sh} \\
+\cfgW\ nessun fotogramma dal ponte & Viewer aperto, camera passata alla WSL, camera scollegata & chiudere il Viewer; \code{usbipd} \code{detach}; il mittente riparte da solo \\
+profondità assente, ``2.1'' accanto alla camera & USB 2 & cavo originale, porta USB 3 \\
+\code{the} \code{rectified} \code{CameraInfo} \code{does} \code{not} \code{match} \code{the} \code{intrinsics} \code{YAML} & flusso non rettificato (\cfgL\ distorsione di fabbrica, \cfgW\ ponte a 640×480) & punto aperto (§\ref{sec:calib-uso}) \\
+il piano scade al primo tentativo & modello freddo, timeout 12~s & \code{--llm-timeout} \code{90} \\
+memoria esaurita quando parte SAM~3 & Qwen ancora in RAM & \code{OLLAMA_KEEP_ALIVE=0} \\
+GraspGen: connessione rifiutata & server spento o tunnel chiuso & \code{docker} \code{start} \code{ros2project-graspgen}; riaprire il tunnel \\
+stadio \code{robot}: ``the robot is ... deg away'' & robot lontano dalla posa di casa & avvicinarlo in T1 (§5.3) \\
+stadio \code{robot}: ``no /lbr/state'' & \code{lbr_state_broadcaster} non attivo (o hardware finto) & \code{ros2} \code{control} \code{list_controllers}; \code{--mock-hardware} solo col finto \\
+\bottomrule
+\end{longtable}
+
+% =============================================================================================== 12
+\section{Stato e limiti noti}
+
+\begin{stato}[ al 17 dicembre 2026]
+\begin{itemize}
+  \item \textbf{Provato in entrambe}: ogni stadio da solo su una registrazione della RealSense del laboratorio; lbr-stack FRI 1.16 nel
+        container; \code{fri_stream} e \code{move_demo.py} sull'hardware finto.
+  \item \cfgL\ robot, camera e mano-occhio del laboratorio hanno funzionato (con Docker).
+  \item \cfgW\ il 16/12 rete mirrored, \code{fri-listen} a 100 pacchetti/s, driver + LBRServer in T1 senza FAIL; ponte della camera a
+        15~fps con profondità valida al 76\%. I problemi visti vengono dal tratto Windows $\rightarrow$ WSL $\rightarrow$ container.
+  \item \textbf{Da rifare in laboratorio}: \code{check_robot.sh} e \code{move_demo.py} \code{--scale} \code{0.3} sul robot vero nel nuovo container.
+  \item \textbf{Non ancora provato}: la catena completa con camera, robot e GraspGen veri insieme.
+\end{itemize}
+\end{stato}
+
+\begin{attenzione}[: cosa c'è davvero sulla flangia]
+Il 16/12 sulla flangia c'era un \textbf{sensore di forza/coppia SRI a 6 assi}, \textbf{non} la Robotiq 2F-140 che il software assume
+(TCP 0,195~m). Prima di qualsiasi prova di presa: montare la pinza, misurare il TCP reale (la pinza sopra il sensore ne aggiunge lo
+spessore) e aggiornare i dati di carico sul controller KUKA.
+\end{attenzione}
+
+\begin{itemize}
+  \item La validazione del percorso usa tavolo e vassoi \textbf{nominali} (\code{config/surgical_environment.yaml}), non la scena reale.
+  \item Il montaggio della pinza non è calibrato (\code{tcp_transform_verified:} \code{false}); la pinza non è comandata dal software.
+  \item Il flusso della camera dal vivo non coincide ancora con la calibrazione (§\ref{sec:calib-uso}), in tutte e due le configurazioni.
+  \item Il percorso simulato parte sempre dalla posa di casa: il robot deve esserci vicino (entro 0,35~rad per giunto).
+\end{itemize}
+
+\end{document}

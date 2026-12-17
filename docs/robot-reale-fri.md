@@ -111,7 +111,8 @@ Provato qui (container `container_ROS2_v3`, Ubuntu 22.04 + Humble): la compilazi
 l'hardware finto di lbr-stack:
 
 - `move_demo.py` del kit: 3091 comandi, scarto massimo comando-misura 0,24 gradi;
-- il nostro `fri_stream` su un percorso a 9 fasi: 909 comandi, scarto massimo 0,003 rad, le tre pause per la pinza, il log CSV.
+- il nostro `fri_stream` su un percorso a 9 fasi: 909 comandi, scarto massimo 0,003 rad, le tre pause per la pinza, il log CSV. Sull'hardware finto
+  non c'è `/lbr/state`: serve `--mock-hardware` (`--robot-mock-hardware` nella pipeline), senza la quale l'esecutore rifiuta di partire.
 
 I test offline completi del kit sono `bash third_party/medrob_iiwa_kit/scripts/test_all_mock.sh` (circa 10 minuti, non eseguiti per intero).
 
@@ -204,6 +205,8 @@ Per questo lo stadio `robot` invia direttamente il percorso che la pipeline ha g
   la sessione non si apre (`Timeout before FRI connection quality reached GOOD`).
 - L'esecutore è provato solo sull'hardware finto (nessuna sessione FRI, nessun controllo di modalità/consenso): quei rami (`guard` con sessione e
   modalità) sono coperti dai test unitari ma non da una sessione reale.
+- Senza `/lbr/state` l'esecutore non parte (il robot vero non va scambiato per quello finto); se `/lbr/state` smette di arrivare
+  durante il moto (oltre 0,25 s) si ferma, come per i joint states.
 - Il percorso da base calibrata/posa della camera dipende dalla calibrazione (altro lavoro dei collaboratori): una camera mal calibrata sposta la
   presa e il percorso validato non lo sa.
 

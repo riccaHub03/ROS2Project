@@ -19,6 +19,10 @@ Una pagina per ogni pezzo dell'attrezzatura. Ogni pagina ha sempre le stesse sez
 | 6 | [GraspGen](06-graspgen.md) | le prese per la 2F-140 e la loro verifica in PyBullet. ZeroMQ, porta 5556, tunnel SSH |
 
 Installazione dell'ambiente (Docker, versioni, scelte): [docs/installazione.md](../installazione.md).
+
+**Guida ufficiale in PDF** (tutta la pipeline, comunicazioni, nodi e topic, con schemi):
+[guida_ufficiale/guida_pipeline.pdf](../guida_ufficiale/guida_pipeline.pdf). Sorgente LaTeX accanto; si ricompila con
+`conda run -n latex-env tectonic docs/guida_ufficiale/guida_pipeline.tex` (ambiente conda `latex-env` con Tectonic).
 Approfondimenti tecnici: [robot reale e FRI](../robot-reale-fri.md) · [RealSense](../realsense.md) ·
 [revisione LLM](../segmentation-llm.md) · [GraspGen](../graspgen.md) · [kit del laboratorio](../../third_party/medrob_iiwa_kit/README.md).
 
